@@ -1,13 +1,13 @@
 # 🛡️ NixProbe - Linux Security Analysis with LLM Orchestration
 
-A modern Linux security monitoring and analysis system that combines intelligent LLM orchestration with comprehensive security tools. NixProbe allows system administrators to interact with their Linux systems using natural language queries to assess security posture, identify vulnerabilities, and get actionable recommendations.
+A modern Linux security monitoring and analysis system that combines intelligent LLM orchestration with comprehensive security tools. NixProbe supports multiple LLM providers (OpenAI, Google Gemini) and allows system administrators to interact with their Linux systems using natural language queries to assess security posture, identify vulnerabilities, and get actionable recommendations.
 
 ## ✨ Features
 
-- **🤖 LLM-Powered Analysis**: Use natural language to query your system's security
-- **🔧 Comprehensive Tools**: 9 specialized security analysis tools
-- **🌐 Modern Web Interface**: React-based frontend with real-time chat
-- **🔒 RPC Architecture**: Secure separation between analysis and execution
+- **🤖 Multi-LLM Support**: Choose between OpenAI GPT and Google Gemini models
+- **🔧 Comprehensive Tools**: 7+ specialized security analysis tools
+- **🌐 Modern Web Interface**: React-based frontend with SSH connection management
+- **🔒 SSH Architecture**: Secure remote analysis via SSH connections
 - **📊 Detailed Reporting**: Rich findings with remediation suggestions
 - **⚡ Real-time**: Live system monitoring and analysis
 
@@ -15,27 +15,27 @@ A modern Linux security monitoring and analysis system that combines intelligent
 
 ```
 ┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   React UI      │◄──►│  LangGraph       │◄──►│   RPC Server    │
-│   (Frontend)    │    │  Orchestrator    │    │  (Probe Tools)  │
-│                 │    │  (Backend API)   │    │                 │
+│   React UI      │◄──►│  FastAPI Backend │◄──►│  Remote Linux   │
+│   (Frontend)    │    │  + LangChain     │    │  Systems (SSH)  │
+│                 │    │  + Multi-LLM     │    │                 │
 └─────────────────┘    └──────────────────┘    └─────────────────┘
-      Port 5173              Port 8000              Port 8001
+      Port 5173              Port 8000              SSH Port 22
 ```
 
 ### Components
 
-1. **Frontend (React + Vite)**: Modern web interface for security analysis
-2. **Backend (FastAPI + LangGraph)**: LLM orchestration and API layer  
-3. **RPC Server**: Security tools execution with controlled access
+1. **Frontend (React + TypeScript)**: Modern web interface with SSH connection management
+2. **Backend (FastAPI + LangChain)**: Multi-LLM orchestration and API layer  
+3. **SSH Manager**: Secure remote system connections and command execution
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
-- Python 3.12+
-- Node.js 18+
-- Linux system (for security analysis)
-- OpenAI API key
+- Python 3.8+
+- Node.js 16+
+- Linux systems (local or remote via SSH)
+- OpenAI API key OR Google Gemini API key
 
 ### 1. Clone and Setup
 
@@ -54,36 +54,61 @@ pip install -r requirements.txt
 
 # Copy and configure environment
 cp .env.example .env
-# Edit .env with your OpenAI API key
+# Edit .env with your LLM provider API key (see Configuration below)
 ```
 
-### 3. RPC Server Setup  
-
-```bash
-cd ../rpc-server
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
-
-### 4. Frontend Setup
+### 3. Frontend Setup
 
 ```bash
 cd ../frontend  
 npm install
 ```
 
-### 5. Start All Services
+### 4. Start Services
 
 ```bash
-# From project root
-./start.sh
+# Start Backend
+cd backend && python main.py
+
+# Start Frontend (in another terminal)
+cd frontend && npm run dev
 ```
 
 This will start:
-- RPC Server on http://localhost:8001
 - Backend API on http://localhost:8000  
 - Frontend on http://localhost:5173
+
+## ⚙️ Configuration
+
+### LLM Provider Setup
+
+**For OpenAI (Default):**
+```bash
+LLM_PROVIDER=openai
+OPENAI_API_KEY=your-openai-api-key-here
+OPENAI_MODEL=gpt-4o-mini
+```
+
+**For Google Gemini:**
+```bash
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-gemini-api-key-here
+GEMINI_MODEL=gemini-1.5-flash
+```
+
+**Optional Settings:**
+```bash
+# LangSmith tracing for debugging
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=your-langsmith-api-key
+
+# LLM parameters
+LLM_TEMPERATURE=0.1
+LLM_MAX_TOKENS=
+
+# Logging
+LOG_LEVEL=INFO
+```
 
 ## 🔧 Security Tools
 

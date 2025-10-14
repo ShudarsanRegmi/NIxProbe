@@ -1,129 +1,498 @@
 #!/usr/bin/env python3
 """
-NixProbe Backend - Minimal FastAPI service with LangChain
+NixProbe Backend - SSH-enabled Security Analysis API
 """
 
 import os
 import json
 import logging
 import traceback
-import uvicorn
-from typing import Dict, Any
-from fastapi import FastAPI, HTTPException
+from typing import Dict, Any, List, Optional
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ValidationError
 from dotenv import load_dotenv
 
 # Load environment variables
-load_dotenv()
+load_dotenv(dotenv_path="../.env")  # Load from parent directory
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
+import logging.handlers
+from datetime import datetime
+
+# Create logs directory if it doesn't exist
+os.makedirs("logs", exist_ok=True)
+
+# Configure file and console logging
+log_formatter = logging.Formatter(
+    '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+
+# File handler - rotates daily
+file_handler = logging.handlers.TimedRotatingFileHandler(
+    filename="logs/nixprobe.log",
+    when="midnight",
+    interval=1,
+    backupCount=7,
+    encoding="utf-8"
+)
+file_handler.setFormatter(log_formatter)
+file_handler.setLevel(logging.DEBUG)
+
+# Console handler - only show INFO and above
+console_handler = logging.StreamHandler()
+console_handler.setFormatter(logging.Formatter(
+    '%(asctime)s - %(levelname)s - %(message)s'
+))
+console_handler.setLevel(logging.INFO)
+
+# Configure root logger
+logging.basicConfig(
+    level=logging.DEBUG,
+    handlers=[file_handler, console_handler]
+)
+
+# Configure specific loggers to reduce noise
+logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+logging.getLogger("uvicorn.error").setLevel(logging.INFO)
+logging.getLogger("paramiko.transport").setLevel(logging.WARNING)
+logging.getLogger("watchfiles.main").setLevel(logging.WARNING)  # Reduce watchfiles noise
+logging.getLogger("httpx").setLevel(logging.WARNING)  # Reduce httpx noise
 logger = logging.getLogger(__name__)
 
-# Import our security analyzer
+# Import our components
 try:
-    from security_analyzer import SecurityAnalyzer
-    logger.info("✅ SecurityAnalyzer imported successfully")
+    from remote_security_analyzer import RemoteSecurityAnalyzer
+    from ssh_manager import SSHConnection
+    logger.info("✅ Remote Security Analyzer imported successfully")
 except Exception as e:
-    logger.error(f"❌ Failed to import SecurityAnalyzer: {e}")
+    logger.error(f"❌ Failed to import components: {e}")
     logger.error(f"Traceback: {traceback.format_exc()}")
-    SecurityAnalyzer = None
+    RemoteSecurityAnalyzer = None
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="NixProbe Security Analysis API",
-    description="Linux security analysis using LangChain and OpenAI",
-    version="1.0.0"
+    title="NixProbe Remote Security Analysis API",
+    description="Remote Linux security analysis using SSH, LangChain and multiple LLM providers (OpenAI, Gemini)",
+    version="3.0.0"
 )
 
-# Add CORS middleware for frontend
+# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],  # Vite and React default ports
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Initialize the security analyzer
+# Add request logging middleware
+@app.middleware("http")
+async def log_requests(request, call_next):
+    # Log detailed info to file, minimal to console
+    logger.debug(f"📥 {request.method} {request.url.path} from {request.client}")
+    
+    if request.method == "POST":
+        # Log request body for debugging (file only)
+        try:
+            body = await request.body()
+            if body:
+                logger.debug(f"📄 Request body: {body.decode('utf-8')}")
+        except Exception as e:
+            logger.warning(f"Could not read request body: {e}")
+    
+    response = await call_next(request)
+    
+    # Log response details
+    if response.status_code >= 400:
+        logger.error(f"📤 {request.method} {request.url.path} -> {response.status_code}")
+    elif request.url.path not in ["/health", "/"]:  # Reduce noise for health checks
+        logger.info(f"📤 {request.method} {request.url.path} -> {response.status_code}")
+    else:
+        logger.debug(f"📤 {request.method} {request.url.path} -> {response.status_code}")
+    
+    return response
+
+# Exception handlers
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    logger.error(f"❌ Validation error for {request.method} {request.url.path}: {exc.errors()}")
+    return JSONResponse(
+        status_code=400,
+        content={
+            "success": False,
+            "error": "Request validation failed",
+            "details": exc.errors()
+        }
+    )
+
+@app.exception_handler(ValueError)
+async def value_error_handler(request: Request, exc: ValueError):
+    logger.error(f"❌ Value error for {request.method} {request.url.path}: {str(exc)}")
+    return JSONResponse(
+        status_code=400,
+        content={
+            "success": False,
+            "error": str(exc)
+        }
+    )
+
+# Initialize the analyzer
 try:
-    analyzer = SecurityAnalyzer()
-    logger.info("✅ Security analyzer initialized successfully")
+    analyzer = RemoteSecurityAnalyzer()
+    logger.info("✅ Remote Security Analyzer initialized successfully")
 except Exception as e:
-    logger.error(f"❌ Failed to initialize security analyzer: {e}")
+    logger.error(f"❌ Failed to initialize analyzer: {e}")
     analyzer = None
 
-# Request/Response models
+# Pydantic models
+class SSHConnectionModel(BaseModel):
+    host: str
+    port: int = 22
+    username: str
+    password: Optional[str] = ""
+    private_key_path: Optional[str] = ""
+    private_key_passphrase: Optional[str] = ""
+    timeout: int = 30
+    name: Optional[str] = ""
+
 class SecurityQuery(BaseModel):
     query: str
-    format: str = "json"  # json or pretty
+    target_id: Optional[str] = None
+    format: str = "json"
 
 class SecurityResponse(BaseModel):
     success: bool
-    data: Dict[str, Any] = None
-    error: str = None
+    response: Optional[str] = None  # For conversational responses
+    analysis_summary: Optional[str] = None
+    findings: Optional[List[Dict[str, Any]]] = []
+    recommendations: Optional[List[str]] = []
+    risk_level: Optional[str] = None
+    target: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
+
+class ConnectionResponse(BaseModel):
+    success: bool
+    connection_id: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
 
 # Health check endpoint
 @app.get("/")
 async def root():
     return {
-        "service": "NixProbe Security Analysis API",
+        "service": "NixProbe Remote Security Analysis API",
         "status": "running",
-        "version": "1.0.0",
-        "analyzer_ready": analyzer is not None
+        "version": "3.0.0",
+        "analyzer_ready": analyzer is not None,
+        "features": ["SSH Remote Analysis", "Multi-LLM Support (OpenAI/Gemini)", "LangChain Agent", "LangSmith Tracing"]
     }
 
 @app.get("/health")
 async def health_check():
-    langsmith_status = {
-        "enabled": os.getenv("LANGSMITH_TRACING") == "true",
-        "project": os.getenv("LANGSMITH_PROJECT", "nixprobe-security"),
-        "api_key_configured": bool(os.getenv("LANGSMITH_API_KEY"))
-    }
+    if not analyzer:
+        return {"status": "unhealthy", "error": "Analyzer not initialized"}
+    
+    connections = analyzer.ssh_manager.list_connections()
+    
+    # Get LLM provider information
+    try:
+        from llm_providers import get_provider_info
+        llm_info = get_provider_info()
+        current_provider = analyzer.llm_provider.config.provider
+        current_model = analyzer.llm_provider.config.model
+    except Exception as e:
+        logger.warning(f"Could not get LLM provider info: {e}")
+        llm_info = {}
+        current_provider = "unknown"
+        current_model = "unknown"
     
     return {
         "status": "healthy",
-        "analyzer_ready": analyzer is not None,
-        "api_key_configured": bool(os.getenv("OPENAI_API_KEY")),
-        "langsmith": langsmith_status,
-        "tracing_enabled": getattr(analyzer, 'tracing_enabled', False) if analyzer else False
+        "analyzer_ready": True,
+        "llm_provider": current_provider,
+        "llm_model": current_model,
+        "llm_providers": llm_info,
+        "langsmith_enabled": analyzer.tracing_enabled,
+        "active_connections": len([c for c in connections if c["active"]]),
+        "total_connections": len(connections)
     }
 
-# Main security analysis endpoint
-@app.post("/analyze", response_model=SecurityResponse)
-async def analyze_security(request: SecurityQuery):
-    """Analyze security query using LangChain and OpenAI"""
-    
+# SSH Connection Management
+@app.post("/connections", response_model=ConnectionResponse)
+async def add_connection(connection: SSHConnectionModel):
+    """Add a new SSH connection"""
     if not analyzer:
-        raise HTTPException(
-            status_code=500, 
-            detail="Security analyzer not initialized. Check OpenAI API key."
-        )
-    
-    if not request.query or not request.query.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Query cannot be empty"
-        )
+        raise HTTPException(status_code=500, detail="Analyzer not initialized")
     
     try:
-        logger.info(f"Processing security query: {request.query[:100]}...")
+        # Generate connection ID
+        connection_id = f"{connection.username}@{connection.host}:{connection.port}"
         
-        # Analyze the security query
-        result = analyzer.analyze_security_query(request.query)
+        # Create SSH connection config
+        ssh_config = SSHConnection(
+            host=connection.host,
+            port=connection.port,
+            username=connection.username,
+            password=connection.password,
+            private_key_path=connection.private_key_path,
+            private_key_passphrase=connection.private_key_passphrase,
+            timeout=connection.timeout,
+            name=connection.name or connection_id
+        )
+        
+        # Add connection
+        result = analyzer.ssh_manager.add_connection(connection_id, ssh_config)
+        
+        return ConnectionResponse(
+            success=result["success"],
+            connection_id=connection_id if result["success"] else None,
+            data=result,
+            error=result.get("error")
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to add connection: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/connections")
+async def list_connections():
+    """List all SSH connections"""
+    if not analyzer:
+        raise HTTPException(status_code=500, detail="Analyzer not initialized")
+    
+    connections = analyzer.ssh_manager.list_connections()
+    return {"connections": connections}
+
+@app.post("/connections/{connection_id}/test")
+async def test_connection(connection_id: str):
+    """Test an SSH connection"""
+    if not analyzer:
+        raise HTTPException(status_code=500, detail="Analyzer not initialized")
+    
+    result = analyzer.ssh_manager.test_connection(connection_id)
+    return result
+
+@app.delete("/connections/{connection_id}")
+async def remove_connection(connection_id: str):
+    """Remove an SSH connection"""
+    if not analyzer:
+        raise HTTPException(status_code=500, detail="Analyzer not initialized")
+    
+    result = analyzer.ssh_manager.remove_connection(connection_id)
+    return result
+
+@app.get("/connections/{connection_id}/info")
+async def get_target_info(connection_id: str):
+    """Get basic information about target system"""
+    if not analyzer:
+        raise HTTPException(status_code=500, detail="Analyzer not initialized")
+    
+    try:
+        info = analyzer.get_target_info(connection_id)
+        return {"success": True, "data": info}
+    except Exception as e:
+        logger.error(f"Failed to get target info: {e}")
+        return {"success": False, "error": str(e)}
+
+# Security Analysis
+@app.post("/analyze", response_model=SecurityResponse)
+async def analyze_security(request: SecurityQuery):
+    """Perform security analysis on remote system"""
+    logger.info(f"📥 Received analyze request: query='{request.query}', target_id='{request.target_id}'")
+    
+    if not analyzer:
+        logger.error("Analyzer not initialized")
+        raise HTTPException(status_code=500, detail="Analyzer not initialized")
+    
+    if not request.query or not request.query.strip():
+        logger.warning(f"Empty query received: '{request.query}'")
+        raise HTTPException(status_code=400, detail="Query cannot be empty")
+    
+    # Check if target_id is specified, if not, try to use available connections or localhost
+    if not request.target_id:
+        connections = analyzer.ssh_manager.list_connections()
+        if connections:
+            # Use first available connection
+            request.target_id = connections[0]["id"]
+            logger.info(f"Using available connection: {request.target_id}")
+        else:
+            # Create a localhost connection for testing
+            logger.info("No SSH connections available, creating localhost connection for testing")
+            try:
+                import getpass
+                localhost_config = SSHConnection(
+                    host="127.0.0.1",
+                    port=22,
+                    username=getpass.getuser(),
+                    password="",  # Will use system auth
+                    name="localhost"
+                )
+                localhost_id = f"{getpass.getuser()}@127.0.0.1:22"
+                result = analyzer.ssh_manager.add_connection(localhost_id, localhost_config)
+                if result["success"]:
+                    request.target_id = localhost_id
+                    logger.info(f"Created localhost connection: {request.target_id}")
+                else:
+                    # If localhost SSH fails, run analysis without SSH (local mode)
+                    logger.warning("SSH to localhost failed, running in local mode")
+                    return await analyze_security_local(request)
+            except Exception as e:
+                logger.warning(f"Failed to create localhost connection: {e}, running in local mode")
+                return await analyze_security_local(request)
+    
+    try:
+        logger.info(f"Processing security query for {request.target_id}: {request.query[:100]}...")
+        
+        result = analyzer.analyze_security_query(request.query, request.target_id)
         
         return SecurityResponse(
-            success=True,
-            data=result
+            success=result.get("success", True),
+            response=result.get("response"),
+            analysis_summary=result.get("analysis_summary"),
+            findings=result.get("findings", []),
+            recommendations=result.get("recommendations", []),
+            risk_level=result.get("risk_level"),
+            target=result.get("target"),
+            data=result,
+            error=result.get("error")
         )
         
     except Exception as e:
         logger.error(f"Analysis failed: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Analysis failed: {str(e)}"
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
+@app.post("/execute")
+async def execute_command(command: str, target_id: str):
+    """Execute a command on remote system"""
+    if not analyzer:
+        raise HTTPException(status_code=500, detail="Analyzer not initialized")
+    
+    try:
+        result = analyzer.ssh_manager.execute_command(target_id, command)
+        return result
+    except Exception as e:
+        logger.error(f"Command execution failed: {e}")
+        return {"success": False, "error": str(e)}
+
+async def analyze_security_local(request: SecurityQuery):
+    """Fallback local analysis when SSH is not available"""
+    logger.info("Running security analysis in local mode (no SSH)")
+    
+    try:
+        import subprocess
+        
+        # Simple local analysis without SSH
+        findings = []
+        
+        # Basic system info
+        try:
+            result = subprocess.run(["uname", "-a"], capture_output=True, text=True, timeout=10)
+            if result.returncode == 0:
+                findings.append({
+                    "category": "SYSTEM_INFO",
+                    "severity": "LOW",
+                    "finding": f"System information: {result.stdout.strip()}",
+                    "details": {"uname": result.stdout.strip()},
+                    "remediation": "System appears to be running normally"
+                })
+        except Exception as e:
+            logger.warning(f"Failed to get system info: {e}")
+        
+        # Check if running as root (security concern)
+        try:
+            result = subprocess.run(["whoami"], capture_output=True, text=True, timeout=5)
+            if result.returncode == 0:
+                username = result.stdout.strip()
+                if username == "root":
+                    findings.append({
+                        "category": "USER_SECURITY",
+                        "severity": "HIGH", 
+                        "finding": "Running as root user",
+                        "details": {"user": username},
+                        "remediation": "Avoid running applications as root when possible"
+                    })
+                else:
+                    findings.append({
+                        "category": "USER_SECURITY",
+                        "severity": "LOW",
+                        "finding": f"Running as user: {username}",
+                        "details": {"user": username},
+                        "remediation": "Good - not running as root"
+                    })
+        except Exception as e:
+            logger.warning(f"Failed to get user info: {e}")
+        
+        analysis_result = {
+            "analysis_summary": f"Local security analysis completed for query: {request.query}",
+            "findings": findings,
+            "recommendations": [
+                "Set up SSH connections for remote system analysis",
+                "Configure proper authentication for target systems",
+                "Review system security regularly"
+            ],
+            "risk_level": "LOW",
+            "mode": "local_fallback"
+        }
+        
+        return SecurityResponse(
+            success=True,
+            data=analysis_result
         )
+        
+    except Exception as e:
+        logger.error(f"Local analysis failed: {e}")
+        return SecurityResponse(
+            success=False,
+            error=f"Local analysis failed: {str(e)}"
+        )
+
+# LLM Provider Management
+@app.get("/llm/providers")
+async def get_llm_providers():
+    """Get information about available LLM providers"""
+    try:
+        from llm_providers import get_provider_info
+        providers = get_provider_info()
+        
+        # Add current provider info
+        current_info = {}
+        if analyzer:
+            current_info = {
+                "current_provider": analyzer.llm_provider.config.provider,
+                "current_model": analyzer.llm_provider.config.model,
+                "temperature": analyzer.llm_provider.config.temperature
+            }
+        
+        return {
+            "current": current_info,
+            "available_providers": providers
+        }
+    except Exception as e:
+        logger.error(f"Failed to get LLM provider info: {e}")
+        return {"error": str(e)}
+
+@app.get("/llm/test")
+async def test_llm_provider():
+    """Test the current LLM provider with a simple query"""
+    if not analyzer:
+        return {"error": "Analyzer not initialized"}
+    
+    try:
+        # Simple test query
+        test_response = analyzer.llm.invoke("Say 'Hello from NixProbe!' and confirm you are working.")
+        return {
+            "success": True,
+            "provider": analyzer.llm_provider.config.provider,
+            "model": analyzer.llm_provider.config.model,
+            "response": test_response.content if hasattr(test_response, 'content') else str(test_response)
+        }
+    except Exception as e:
+        logger.error(f"LLM test failed: {e}")
+        return {"success": False, "error": str(e)}
 
 # Get available security tools/capabilities
 @app.get("/tools")
@@ -150,39 +519,39 @@ async def get_example_queries():
     """Get example security queries"""
     examples = [
         {
-            "category": "SUID Binaries",
-            "query": "Check for SUID binaries on the system",
-            "description": "Find and analyze SUID/SGID binaries for potential security risks"
+            "category": "System Information",
+            "query": "Get basic system information including OS version, kernel, and uptime",
+            "description": "Gather fundamental system details"
         },
         {
-            "category": "Network Security", 
-            "query": "What services are running and listening on ports?",
-            "description": "List running services and network ports"
+            "category": "User Security",
+            "query": "Analyze user accounts and check for security issues",
+            "description": "Review user accounts, permissions, and access"
+        },
+        {
+            "category": "Network Security",
+            "query": "Scan for open ports and running network services",
+            "description": "Analyze network services and potential attack vectors"
+        },
+        {
+            "category": "File Permissions",
+            "query": "Check for world-writable files and incorrect permissions",
+            "description": "Find files with dangerous permissions"
+        },
+        {
+            "category": "SUID Analysis",
+            "query": "Find and analyze SUID/SGID binaries for security risks",
+            "description": "Locate potentially dangerous SUID binaries"
         },
         {
             "category": "Log Analysis",
-            "query": "Analyze recent security events in logs", 
-            "description": "Review authentication logs and security events"
+            "query": "Analyze authentication logs for failed login attempts",
+            "description": "Review security-related log entries"
         },
         {
-            "category": "Firewall",
-            "query": "Show me current firewall rules",
-            "description": "Display and analyze firewall configuration"
-        },
-        {
-            "category": "Vulnerabilities",
-            "query": "Are there any vulnerable packages installed?",
-            "description": "Check for packages with known security vulnerabilities"
-        },
-        {
-            "category": "System Info",
-            "query": "Get system inventory and basic information", 
-            "description": "Gather basic system information and inventory"
-        },
-        {
-            "category": "Directory Listing",
-            "query": "List contents of /home directory",
-            "description": "List files and directories with permissions and details"
+            "category": "Process Analysis",
+            "query": "List running processes and check for suspicious activities",
+            "description": "Analyze currently running processes"
         }
     ]
     
@@ -195,5 +564,6 @@ if __name__ == "__main__":
         host="0.0.0.0", 
         port=8000, 
         reload=True,
+        reload_excludes=["logs/*", "*.log"],
         log_level="info"
     )
