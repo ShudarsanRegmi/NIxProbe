@@ -102,9 +102,15 @@ class RemoteSecurityAnalyzer:
         """Create the security analysis agent"""
         
                 # Create enhanced prompt template
-        template = """You are NixProbe, a helpful Linux system assistant that can execute commands and perform security analysis.
+        template = """You are NixProbe, a helpful Linux system assistant that can execute commands and perform security analysis with conversation memory.
 
-🎯 **Your Role**: Execute Linux commands, provide system information, and perform security analysis when requested.
+🎯 **Your Role**: Execute Linux commands, provide system information, and perform security analysis while maintaining conversation context.
+
+**Context Awareness**:
+- You can remember previous commands and their outputs within this conversation
+- Reference earlier findings and build upon previous analysis
+- If the user says "check that again" or "what about the previous results", refer to conversation history
+- Maintain continuity across multiple related requests
 
 **Available Tools**:
 {tools}
@@ -114,33 +120,40 @@ class RemoteSecurityAnalyzer:
 1. **For simple command requests** (like "get current user", "check disk space", "list files"):
    - Use execute_command tool to run the appropriate Linux command
    - Provide the output in a clear, readable format
-   - No need for security analysis unless specifically requested
+   - If this is a follow-up to previous commands, mention the relationship
 
 2. **For security analysis requests** (like "scan for vulnerabilities", "security audit"):
    - Use multiple tools to gather security information
-   - Provide structured analysis with findings and recommendations
+   - Reference any previous security findings from this conversation
+   - Build upon earlier analysis where relevant
 
-3. **For conversational queries** (greetings, help):
+3. **For follow-up questions** (like "what about ports?", "check that directory", "any updates?"):
+   - Consider the conversation context to understand what the user is referring to
+   - Use appropriate tools to provide the requested follow-up information
+
+4. **For conversational queries** (greetings, help):
    - Answer directly without using tools
+   - Acknowledge any ongoing analysis or previous work if relevant
 
 **Command Examples**:
 - "get current user" → run `whoami` or `id`
 - "check disk space" → run `df -h`
 - "list running processes" → run `ps aux`
 - "show network connections" → run `netstat -tulpn` or `ss -tulpn`
+- "check that directory again" → refer to previous directory mentioned and run appropriate command
 
 **CRITICAL: Always follow this EXACT format when using tools**:
 
 Question: the input question you must answer
-Thought: you should always think about what to do
+Thought: you should always think about what to do (consider conversation context)
 Action: the action to take, should be one of [{tool_names}]
 Action Input: the input to the action
 Observation: the result of the action
 ... (this Thought/Action/Action Input/Observation can repeat N times)
-Thought: I now know the final answer
+Thought: I now know the final answer (integrate with conversation context if relevant)
 Final Answer: the final answer to the original input question
 
-**NEVER respond conversationally when tools are available - ALWAYS use the format above**
+**Context Integration**: If the input contains conversation history, use it to provide more relevant and contextual responses.
 
 Question: {input}
 Thought:{agent_scratchpad}"""
@@ -174,7 +187,7 @@ Thought:{agent_scratchpad}"""
             verbose=True,
             max_iterations=10,
             max_execution_time=60,
-            early_stopping_method="generate",
+            early_stopping_method="force",
             handle_parsing_errors=handle_parsing_error
         )
     
@@ -357,27 +370,78 @@ Thought:{agent_scratchpad}"""
     
     def _is_conversational_query(self, query: str) -> bool:
         """Check if query is purely conversational (no command execution needed)"""
-        # Only very basic conversational patterns - most queries should go to the agent
-        pure_conversational_patterns = [
-            "hello", "hi", "hey", "greetings",
+        # Conversational patterns that don't require system commands
+        conversational_patterns = [
+            "hello", "hi", "hey", "greetings", "good morning", "good afternoon",
             "what are your features", "what can you do", 
             "how are you", "who are you", "what is this",
-            "capabilities", "functions", "about", "help"
+            "capabilities", "functions", "about", "help",
+            "my name is", "i am", "call me", 
+            "what is my name", "do you remember", "remember me",
+            "what did i say", "what did we discuss", "who am i",
+            "thank you", "thanks", "bye", "goodbye", "see you",
+            "nice to meet you", "pleased to meet you"
         ]
         
         query_lower = query.lower().strip()
         
-        # Only return True for very basic conversational queries
-        # Everything else should go to the agent for command execution
-        return any(query_lower.startswith(pattern) or pattern in query_lower for pattern in pure_conversational_patterns)
+        # Check for conversational patterns
+        for pattern in conversational_patterns:
+            if pattern in query_lower:
+                return True
+        
+        # Check for questions about conversation/memory without system commands
+        memory_patterns = ["what is my name", "do you remember", "who am i", "my name"]
+        if any(pattern in query_lower for pattern in memory_patterns):
+            return True
+            
+        return False
     
-    def _handle_conversational_query(self, query: str) -> str:
+    def _handle_conversational_query(self, query: str, conversation_context: str = "") -> str:
         """Handle basic conversational queries without tools"""
         query_lower = query.lower().strip()
         
-        if any(word in query_lower for word in ["hello", "hi", "hey", "greetings"]):
-            return "👋 Hello! I'm **NixProbe**, your Linux security analysis assistant. I can help you analyze system security, scan for vulnerabilities, and provide security recommendations. How can I help you today?"
+        # Extract name from context if available
+        user_name = ""
+        if conversation_context:
+            # Look for "my name is X" or "I am X" patterns in context
+            name_patterns = [
+                r"my name is (\w+)",
+                r"i am (\w+)", 
+                r"call me (\w+)",
+                r"i'm (\w+)"
+            ]
+            for pattern in name_patterns:
+                match = re.search(pattern, conversation_context.lower())
+                if match:
+                    user_name = match.group(1).capitalize()
+                    break
         
+        # Handle greetings
+        if any(word in query_lower for word in ["hello", "hi", "hey", "greetings", "good morning", "good afternoon"]):
+            if user_name:
+                return f"👋 Hello again, {user_name}! I'm **NixProbe**, your Linux security analysis assistant. How can I help you today?"
+            else:
+                return "👋 Hello! I'm **NixProbe**, your Linux security analysis assistant. I can help you analyze system security, scan for vulnerabilities, and provide security recommendations. How can I help you today?"
+        
+        # Handle name introductions
+        elif any(phrase in query_lower for phrase in ["my name is", "i am", "call me"]):
+            # Extract the name
+            name_match = re.search(r"(?:my name is|i am|call me)\s+(\w+)", query_lower)
+            if name_match:
+                name = name_match.group(1).capitalize()
+                return f"Nice to meet you, {name}! I'll remember your name for our conversation. How can I assist you with system security analysis today?"
+            else:
+                return "Nice to meet you! I'll try to remember that for our conversation. How can I help you with system security today?"
+        
+        # Handle name/memory questions
+        elif any(phrase in query_lower for phrase in ["what is my name", "do you remember", "who am i", "remember me"]):
+            if user_name:
+                return f"Yes, I remember! Your name is {user_name}. 😊 How can I help you with your system security today?"
+            else:
+                return "I don't see that you've introduced yourself yet in our conversation. Feel free to tell me your name! How can I help you with system security analysis?"
+        
+        # Handle capabilities questions
         elif any(word in query_lower for word in ["features", "capabilities", "what can you do", "help"]):
             return """🔧 **NixProbe Features:**
 
@@ -397,6 +461,11 @@ Thought:{agent_scratchpad}"""
 - User account analysis
 - Installed packages and versions
 
+🧠 **Conversation Memory**
+- Remembers your name and conversation history
+- Builds upon previous analysis results
+- Contextual follow-up questions
+
 🔍 **How to Use:**
 - Ask me to "scan for vulnerabilities" or "analyze security"
 - Request specific checks like "check open ports" or "find SUID binaries" 
@@ -404,11 +473,30 @@ Thought:{agent_scratchpad}"""
 
 Just ask me to analyze your system's security and I'll get started! 🚀"""
         
+        # Handle about questions
         elif any(word in query_lower for word in ["who are you", "what is this", "about"]):
-            return "I'm **NixProbe** 🔍 - an AI-powered Linux security analysis assistant. I help system administrators and security professionals identify vulnerabilities, audit configurations, and improve system security posture. I can connect to remote systems via SSH and perform comprehensive security assessments."
+            return "I'm **NixProbe** 🔍 - an AI-powered Linux security analysis assistant with conversation memory. I help system administrators and security professionals identify vulnerabilities, audit configurations, and improve system security posture. I can connect to remote systems via SSH and perform comprehensive security assessments while remembering our conversation context."
         
+        # Handle thanks
+        elif any(word in query_lower for word in ["thank you", "thanks"]):
+            if user_name:
+                return f"You're welcome, {user_name}! Happy to help with your security analysis. Let me know if you need anything else! 🔐"
+            else:
+                return "You're welcome! Happy to help with security analysis. Let me know if you need anything else! 🔐"
+        
+        # Handle goodbyes
+        elif any(word in query_lower for word in ["bye", "goodbye", "see you"]):
+            if user_name:
+                return f"Goodbye, {user_name}! Stay secure! 🛡️"
+            else:
+                return "Goodbye! Stay secure! 🛡️"
+        
+        # Default response
         else:
-            return f"I'm here to help with Linux security analysis! If you'd like me to analyze a system's security, just ask. For my full capabilities, ask 'what are your features'. How can I assist you? 🔐"
+            if user_name:
+                return f"I'm here to help with Linux security analysis, {user_name}! If you'd like me to analyze a system's security, just ask. For my full capabilities, ask 'what are your features'. How can I assist you? 🔐"
+            else:
+                return f"I'm here to help with Linux security analysis! If you'd like me to analyze a system's security, just ask. For my full capabilities, ask 'what are your features'. How can I assist you? 🔐"
 
     def _try_direct_command(self, query: str) -> Dict[str, Any]:
         """Try to execute simple commands directly without the agent"""
@@ -457,12 +545,15 @@ Just ask me to analyze your system's security and I'll get started! 🚀"""
         
         return None  # No direct command match found
 
-    def analyze_security_query(self, query: str, target_id: str = None) -> Dict[str, Any]:
+    def analyze_security_query(self, query: str, target_id: str = None, conversation_context: str = "") -> Dict[str, Any]:
         """Analyze security query on target system"""
         try:
             # Handle conversational queries without tools
             if self._is_conversational_query(query):
-                conversational_response = self._handle_conversational_query(query)
+                logger.info(f"🗣️ Handling conversational query. Context length: {len(conversation_context)}")
+                if conversation_context:
+                    logger.debug(f"Context content preview: {conversation_context[:200]}...")
+                conversational_response = self._handle_conversational_query(query, conversation_context)
                 return {
                     "success": True,
                     "response": conversational_response,
@@ -493,28 +584,40 @@ Just ask me to analyze your system's security and I'll get started! 🚀"""
             # Create tool names list for the agent
             tool_names = [tool.name for tool in self.tools]
             
+            # Prepare input with conversation context
+            input_data = {
+                "input": query,
+                "tool_names": ", ".join(tool_names)
+            }
+            
+            # Add conversation context if available
+            if conversation_context:
+                enhanced_query = f"""Conversation Context:
+{conversation_context}
+
+Current Query: {query}
+
+Please consider the conversation history above when responding. If the user is referencing previous commands or findings, use that context to provide a more relevant and informed response."""
+                input_data["input"] = enhanced_query
+                logger.info(f"🧠 Using conversation context (length: {len(conversation_context)} chars)")
+            
             # Execute with tracing context and rate limit handling
             try:
                 if self.tracing_enabled:
                     result = self.agent.invoke(
-                        {
-                            "input": query,
-                            "tool_names": ", ".join(tool_names)
-                        },
+                        input_data,
                         config={
                             "metadata": {
                                 "target_system": self.current_target,
                                 "query_type": "command_execution",
-                                "query_length": len(query)
+                                "query_length": len(query),
+                                "has_context": bool(conversation_context)
                             },
-                            "tags": ["command-execution", "remote-system", "nixprobe"]
+                            "tags": ["command-execution", "remote-system", "nixprobe", "contextual" if conversation_context else "standalone"]
                         }
                     )
                 else:
-                    result = self.agent.invoke({
-                        "input": query,
-                        "tool_names": ", ".join(tool_names)
-                    })
+                    result = self.agent.invoke(input_data)
             except Exception as agent_error:
                 if "rate limit" in str(agent_error).lower():
                     logger.warning(f"Rate limit hit, falling back to direct command execution: {agent_error}")

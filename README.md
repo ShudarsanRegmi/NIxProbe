@@ -1,4 +1,13 @@
-# 🛡️ NixProbe - Linux Security Analysis with LLM Orchestration
+# 🛡## 🚀 Features
+
+- **🔐 Remote Security Analysis**: SSH-based security scanning and analysis
+- **🤖 Multi-LLM Support**: Choose between OpenAI GPT and Google Gemini for analysis
+- **🧠 Conversation Context**: Maintains context across multiple requests for natural conversations  
+- **⚡ FastAPI Backend**: High-performance REST API with automatic documentation
+- **🔌 SSH Management**: Secure connection management for multiple target systems
+- **🛠️ Security Tools Integration**: Built-in tools for common security assessments
+- **📊 Structured Analysis**: JSON-formatted security reports with findings and recommendations
+- **💬 Contextual Chat**: Natural conversation flow with memory of previous interactionsbe - Linux Security Analysis with LLM Orchestration
 
 A modern Linux security monitoring and analysis system that combines intelligent LLM orchestration with comprehensive security tools. NixProbe supports multiple LLM providers (OpenAI, Google Gemini) and allows system administrators to interact with their Linux systems using natural language queries to assess security posture, identify vulnerabilities, and get actionable recommendations.
 

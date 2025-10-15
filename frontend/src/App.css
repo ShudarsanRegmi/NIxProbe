@@ -41,7 +41,7 @@
   font-size: 0.75rem;
 }
 
-.refresh-btn {
+.refresh-btn, .clear-session-btn {
   background: none;
   border: none;
   cursor: pointer;
@@ -49,6 +49,15 @@
   color: #a8b2c1;
   padding: 0.25rem;
   border-radius: 4px;
+}
+
+.clear-session-btn {
+  color: #ff6b6b;
+  margin-left: 0.5rem;
+}
+
+.clear-session-btn:hover {
+  background-color: rgba(255, 107, 107, 0.1);
   transition: background-color 0.2s;
 }
 

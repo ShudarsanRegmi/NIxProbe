@@ -8,6 +8,7 @@ import json
 import logging
 import traceback
 from typing import Dict, Any, List, Optional
+from datetime import datetime
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
@@ -66,6 +67,7 @@ logger = logging.getLogger(__name__)
 try:
     from remote_security_analyzer import RemoteSecurityAnalyzer
     from ssh_manager import SSHConnection
+    from context_manager import get_context_manager
     logger.info("✅ Remote Security Analyzer imported successfully")
 except Exception as e:
     logger.error(f"❌ Failed to import components: {e}")
@@ -139,13 +141,16 @@ async def value_error_handler(request: Request, exc: ValueError):
         }
     )
 
-# Initialize the analyzer
+# Initialize the analyzer and context manager
 try:
     analyzer = RemoteSecurityAnalyzer()
+    context_manager = get_context_manager()
     logger.info("✅ Remote Security Analyzer initialized successfully")
+    logger.info("✅ Context Manager initialized successfully")
 except Exception as e:
     logger.error(f"❌ Failed to initialize analyzer: {e}")
     analyzer = None
+    context_manager = None
 
 # Pydantic models
 class SSHConnectionModel(BaseModel):
@@ -161,6 +166,7 @@ class SSHConnectionModel(BaseModel):
 class SecurityQuery(BaseModel):
     query: str
     target_id: Optional[str] = None
+    session_id: Optional[str] = None  # For conversation context
     format: str = "json"
 
 class SecurityResponse(BaseModel):
@@ -210,15 +216,26 @@ async def health_check():
         current_provider = "unknown"
         current_model = "unknown"
     
+    # Get context manager stats
+    context_stats = {}
+    if context_manager:
+        try:
+            context_stats = context_manager.get_session_stats()
+        except Exception as e:
+            logger.warning(f"Could not get context stats: {e}")
+            context_stats = {"error": str(e)}
+    
     return {
         "status": "healthy",
         "analyzer_ready": True,
+        "context_manager_ready": context_manager is not None,
         "llm_provider": current_provider,
         "llm_model": current_model,
         "llm_providers": llm_info,
         "langsmith_enabled": analyzer.tracing_enabled,
         "active_connections": len([c for c in connections if c["active"]]),
-        "total_connections": len(connections)
+        "total_connections": len(connections),
+        "conversation_context": context_stats
     }
 
 # SSH Connection Management
@@ -298,6 +315,114 @@ async def get_target_info(connection_id: str):
         logger.error(f"Failed to get target info: {e}")
         return {"success": False, "error": str(e)}
 
+# Context Management
+@app.post("/sessions")
+async def create_session(target_system: Optional[str] = None):
+    """Create a new conversation session"""
+    if not context_manager:
+        raise HTTPException(status_code=500, detail="Context manager not initialized")
+    
+    session_id = context_manager.create_session(target_system)
+    return {
+        "success": True,
+        "session_id": session_id,
+        "target_system": target_system,
+        "created_at": datetime.now().isoformat()
+    }
+
+@app.get("/sessions")
+async def list_sessions(active_only: bool = True):
+    """List conversation sessions"""
+    if not context_manager:
+        raise HTTPException(status_code=500, detail="Context manager not initialized")
+    
+    sessions = context_manager.list_sessions(active_only)
+    return {"sessions": sessions}
+
+@app.get("/sessions/{session_id}")
+async def get_session_info(session_id: str):
+    """Get information about a specific session"""
+    if not context_manager:
+        raise HTTPException(status_code=500, detail="Context manager not initialized")
+    
+    session = context_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    return {
+        "session_id": session.session_id,
+        "created_at": session.created_at.isoformat(),
+        "last_active": session.last_active.isoformat(),
+        "target_system": session.target_system,
+        "message_count": len(session.messages),
+        "recent_messages": [
+            {
+                "role": msg.role,
+                "content": msg.content[:200] + "..." if len(msg.content) > 200 else msg.content,
+                "timestamp": msg.timestamp.isoformat()
+            }
+            for msg in session.get_recent_messages(5)
+        ]
+    }
+
+@app.get("/sessions/{session_id}/context")
+async def get_session_context(session_id: str, max_tokens: int = 2000):
+    """Get conversation context for a session"""
+    if not context_manager:
+        raise HTTPException(status_code=500, detail="Context manager not initialized")
+    
+    context = context_manager.get_conversation_context(session_id, max_tokens)
+    if not context:
+        raise HTTPException(status_code=404, detail="Session not found or empty")
+    
+    return {"session_id": session_id, "context": context}
+
+@app.delete("/sessions/{session_id}")
+async def delete_session(session_id: str):
+    """Delete a conversation session"""
+    if not context_manager:
+        raise HTTPException(status_code=500, detail="Context manager not initialized")
+    
+    success = context_manager.delete_session(session_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    return {"success": True, "message": "Session deleted"}
+
+@app.get("/sessions/stats")
+async def get_session_stats():
+    """Get statistics about conversation sessions"""
+    if not context_manager:
+        raise HTTPException(status_code=500, detail="Context manager not initialized")
+    
+    return context_manager.get_session_stats()
+
+# Contextual Chat Endpoint
+@app.post("/chat")
+async def chat_with_context(request: SecurityQuery):
+    """Chat with automatic session management and context"""
+    if not analyzer:
+        raise HTTPException(status_code=500, detail="Analyzer not initialized")
+    
+    if not context_manager:
+        raise HTTPException(status_code=500, detail="Context manager not initialized")
+    
+    # Create session if not provided
+    if not request.session_id:
+        request.session_id = context_manager.create_session(request.target_id)
+        logger.info(f"💬 Created new chat session: {request.session_id}")
+    else:
+        logger.info(f"💬 Using existing chat session: {request.session_id}")
+    
+    # Use the regular analyze endpoint with automatic session handling
+    result = await analyze_security(request)
+    
+    # Ensure session_id is in the response for frontend to use
+    if hasattr(result, 'data') and result.data:
+        result.data["session_id"] = request.session_id
+    
+    return result
+
 # Security Analysis
 @app.post("/analyze", response_model=SecurityResponse)
 async def analyze_security(request: SecurityQuery):
@@ -347,7 +472,57 @@ async def analyze_security(request: SecurityQuery):
     try:
         logger.info(f"Processing security query for {request.target_id}: {request.query[:100]}...")
         
-        result = analyzer.analyze_security_query(request.query, request.target_id)
+        # Handle conversation context if session_id is provided
+        conversation_context = ""
+        if request.session_id and context_manager:
+            logger.info(f"🔍 Using existing session: {request.session_id}")
+            # Get or create session
+            session = context_manager.get_session(request.session_id)
+            if not session:
+                # Create new session if it doesn't exist
+                request.session_id = context_manager.create_session(request.target_id)
+                logger.info(f"Created new session: {request.session_id}")
+            
+            # Add user message to context
+            context_manager.add_user_message(request.session_id, request.query, {"target_id": request.target_id})
+            
+            # Get conversation context
+            conversation_context = context_manager.get_conversation_context(request.session_id)
+            logger.info(f"📝 Context length: {len(conversation_context)} chars")
+            
+            # Update target system if changed
+            if request.target_id:
+                context_manager.set_target_system(request.session_id, request.target_id)
+        elif context_manager:
+            # No session_id provided, create new session
+            request.session_id = context_manager.create_session(request.target_id)
+            logger.info(f"💬 Created new session (no session_id provided): {request.session_id}")
+            context_manager.add_user_message(request.session_id, request.query, {"target_id": request.target_id})
+        
+        # Pass conversation context to analyzer
+        result = analyzer.analyze_security_query(
+            query=request.query, 
+            target_id=request.target_id,
+            conversation_context=conversation_context
+        )
+        
+        # Add assistant response to context if session exists
+        if request.session_id and context_manager:
+            response_content = result.get("response", "") or result.get("analysis_summary", "")
+            if response_content:
+                context_manager.add_assistant_message(
+                    request.session_id, 
+                    response_content, 
+                    {
+                        "target_id": request.target_id,
+                        "findings_count": len(result.get("findings", [])),
+                        "risk_level": result.get("risk_level")
+                    }
+                )
+        
+        # Add session info to response
+        if request.session_id:
+            result["session_id"] = request.session_id
         
         return SecurityResponse(
             success=result.get("success", True),
@@ -552,6 +727,21 @@ async def get_example_queries():
             "category": "Process Analysis",
             "query": "List running processes and check for suspicious activities",
             "description": "Analyze currently running processes"
+        },
+        {
+            "category": "Contextual Follow-up",
+            "query": "What about the network configuration?",
+            "description": "Example of contextual follow-up question"
+        },
+        {
+            "category": "Contextual Follow-up", 
+            "query": "Check those directories again",
+            "description": "Reference to previous commands in conversation"
+        },
+        {
+            "category": "Contextual Analysis",
+            "query": "Are there any security issues with the services we found earlier?",
+            "description": "Build upon previous analysis results"
         }
     ]
     

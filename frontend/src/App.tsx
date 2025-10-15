@@ -63,6 +63,7 @@ function App() {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [healthStatus, setHealthStatus] = useState<HealthStatus | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null); // Add session management
   
   // SSH Connection management states
   const [connections, setConnections] = useState<SSHConnection[]>([]);
@@ -84,6 +85,12 @@ function App() {
     checkHealth();
     loadConnections();
   }, []);
+
+  const clearSession = () => {
+    setSessionId(null);
+    setMessages([]);
+    console.log('🗑️ Session cleared');
+  };
 
   const checkHealth = async () => {
     try {
@@ -215,20 +222,34 @@ function App() {
     try {
       const startTime = Date.now();
       
-      const response = await fetch(`${API_BASE}/analyze`, {
+      // Prepare request body with session management
+      const requestBody: any = {
+        query: inputValue,
+        target_id: selectedTarget || undefined,
+        format: 'json'
+      };
+      
+      // Include session_id if we have one (for conversation continuity)
+      if (sessionId) {
+        requestBody.session_id = sessionId;
+      }
+      
+      const response = await fetch(`${API_BASE}/chat`, {  // Use /chat endpoint instead of /analyze
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          query: inputValue,
-          target_id: selectedTarget || undefined,
-          format: 'json'
-        })
+        body: JSON.stringify(requestBody)
       });
 
       const result = await response.json();
       const executionTime = (Date.now() - startTime) / 1000;
+      
+      // Extract and store session_id from response for future requests
+      if (result.data?.session_id && !sessionId) {
+        setSessionId(result.data.session_id);
+        console.log('🆔 Session ID set:', result.data.session_id);
+      }
 
       if (result.success) {
         let content = '';
@@ -339,8 +360,14 @@ function App() {
             <span>
               Backend: {healthStatus?.status || 'Unknown'} | 
               Connections: {healthStatus?.active_connections || 0}/{healthStatus?.total_connections || 0}
+              {sessionId && ` | 🧠 Session: ${sessionId.slice(0, 8)}...`}
             </span>
             <button onClick={checkHealth} className="refresh-btn">🔄</button>
+            {sessionId && (
+              <button onClick={clearSession} className="clear-session-btn" title="Clear conversation history">
+                🗑️ Clear Chat
+              </button>
+            )}
           </div>
           
           <div className="connection-controls">
