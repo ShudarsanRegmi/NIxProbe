@@ -349,28 +349,89 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>🛡️ NixProbe</h1>
-        <p>Remote Linux Security Analysis</p>
-        
-        <div className="header-controls">
-          <div className="health-status">
-            <div className={`status-indicator ${healthStatus?.status === 'healthy' ? 'healthy' : 'error'}`}>
-              {healthStatus?.status === 'healthy' ? '🟢' : '🔴'}
+        <div className="header-left">
+          <div className="app-logo">
+            <svg className="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            <div>
+              <h1>NixProbe</h1>
+              <p>Remote Linux Security Analysis</p>
             </div>
-            <span>
-              Backend: {healthStatus?.status || 'Unknown'} | 
-              Connections: {healthStatus?.active_connections || 0}/{healthStatus?.total_connections || 0}
-              {sessionId && ` | 🧠 Session: ${sessionId.slice(0, 8)}...`}
-            </span>
-            <button onClick={checkHealth} className="refresh-btn">🔄</button>
+          </div>
+        </div>
+
+        <div className="header-right">
+          <div className="status-panel">
+            <div className="status-item">
+              <svg className="status-icon" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2"/>
+                <path d="9 12l2 2 4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+              <span className={`status-text ${healthStatus?.status === 'healthy' ? 'status-healthy' : 'status-error'}`}>
+                {healthStatus?.status || 'Unknown'}
+              </span>
+            </div>
+
+            <div className="status-item">
+              <svg className="status-icon" viewBox="0 0 24 24" fill="none">
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" stroke="currentColor" strokeWidth="2"/>
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1" stroke="currentColor" strokeWidth="2"/>
+              </svg>
+              <span className="status-text">
+                {healthStatus?.active_connections || 0}/{healthStatus?.total_connections || 0} Connections
+              </span>
+            </div>
+
             {sessionId && (
-              <button onClick={clearSession} className="clear-session-btn" title="Clear conversation history">
-                🗑️ Clear Chat
-              </button>
+              <div className="status-item">
+                <svg className="status-icon" viewBox="0 0 24 24" fill="none">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" strokeWidth="2"/>
+                </svg>
+                <span className="status-text">Session Active</span>
+              </div>
             )}
           </div>
-          
-          <div className="connection-controls">
+
+          <div className="header-actions">
+            <button onClick={checkHealth} className="icon-btn" title="Refresh Status">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M23 4v6h-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+
+            {sessionId && (
+              <button onClick={clearSession} className="icon-btn danger" title="Clear conversation history">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <polyline points="3,6 5,6 21,6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2"/>
+                </svg>
+              </button>
+            )}
+
+            <button 
+              onClick={() => setShowConnectionModal(true)}
+              className="btn btn-primary"
+            >
+              <svg viewBox="0 0 24 24" fill="none">
+                <line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                <line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+              </svg>
+              Add Connection
+            </button>
+          </div>
+        </div>
+
+        <div className="connection-selector">
+          <div className="select-wrapper">
+            <svg className="select-icon" viewBox="0 0 24 24" fill="none">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" stroke="currentColor" strokeWidth="2"/>
+              <line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" strokeWidth="2"/>
+              <line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" strokeWidth="2"/>
+            </svg>
             <select 
               value={selectedTarget} 
               onChange={(e) => setSelectedTarget(e.target.value)}
@@ -380,46 +441,91 @@ function App() {
               <option value="">Select Target System</option>
               {connections.map((conn) => (
                 <option key={conn.id} value={conn.id}>
-                  {conn.active ? '🟢' : '🔴'} {conn.name} ({conn.username}@{conn.host})
+                  {conn.name} ({conn.username}@{conn.host}) - {conn.active ? 'Connected' : 'Disconnected'}
                 </option>
               ))}
             </select>
-            
-            <button 
-              onClick={() => setShowConnectionModal(true)}
-              className="add-connection-btn"
-            >
-              ➕ Add SSH Connection
-            </button>
           </div>
         </div>
       </header>
 
-      <main className="chat-container">
-        <div className="messages">
+      <div className="main-content">
+        <main className="chat-container">
+          <div className="messages">
           {messages.length === 0 && (
             <div className="welcome-message">
-              <h3>Welcome to NixProbe! 🚀</h3>
-              <p>Ask me about your system's security. Here are some examples:</p>
-              <ul>
-                <li>"Check for SUID binaries on the system"</li>
-                <li>"What services are running and listening on ports?"</li>
-                <li>"Analyze recent security events in logs"</li>
-                <li>"Show me current firewall rules"</li>
-                <li>"Are there any vulnerable packages installed?"</li>
-              </ul>
+              <div className="welcome-icon">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+              <h3>Welcome to NixProbe</h3>
+              <p>Your AI-powered Linux security analysis assistant with conversation memory.</p>
+              
+              <div className="example-queries">
+                <h4>Example Queries:</h4>
+                <div className="query-grid">
+                  <div className="query-item">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M21 12c-1.5 0-3-1-3-3s1.5-3 3-3 3 1 3 3-1.5 3-3 3" stroke="currentColor" strokeWidth="2"/>
+                      <path d="M3 12c1.5 0 3-1 3-3S4.5 6 3 6s-3 1-3 3 1.5 3 3 3" stroke="currentColor" strokeWidth="2"/>
+                    </svg>
+                    Check for SUID binaries on the system
+                  </div>
+                  <div className="query-item">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2"/>
+                      <path d="M12 1v6m0 6v6" stroke="currentColor" strokeWidth="2"/>
+                    </svg>
+                    What services are running and listening on ports?
+                  </div>
+                  <div className="query-item">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" strokeWidth="2"/>
+                      <polyline points="14,2 14,8 20,8" stroke="currentColor" strokeWidth="2"/>
+                    </svg>
+                    Analyze recent security events in logs
+                  </div>
+                  <div className="query-item">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" stroke="currentColor" strokeWidth="2"/>
+                      <circle cx="12" cy="16" r="1" fill="currentColor"/>
+                    </svg>
+                    Show me current firewall rules
+                  </div>
+                </div>
+              </div>
             </div>
           )}
           
           {messages.map((message, index) => (
             <div key={index} className={`message ${message.role}`}>
               <div className="message-header">
-                <span className="role">
-                  {message.role === 'user' ? '👤 You' : '🤖 NixProbe'}
-                </span>
-                <span className="timestamp">
-                  {new Date(message.timestamp).toLocaleTimeString()}
-                </span>
+                <div className="message-avatar">
+                  {message.role === 'user' ? (
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="2"/>
+                      <circle cx="12" cy="7" r="4" stroke="currentColor" strokeWidth="2"/>
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" stroke="currentColor" strokeWidth="2"/>
+                      <line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" strokeWidth="2"/>
+                      <line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" strokeWidth="2"/>
+                    </svg>
+                  )}
+                </div>
+                <div className="message-info">
+                  <span className="role-name">
+                    {message.role === 'user' ? 'You' : 'NixProbe'}
+                  </span>
+                  <span className="timestamp">
+                    {new Date(message.timestamp).toLocaleTimeString()}
+                  </span>
+                </div>
               </div>
               
               <div className="message-content">
@@ -429,19 +535,31 @@ function App() {
               {message.role === 'assistant' && !message.error && (
                 <div className="message-metadata">
                   {message.findings_count !== undefined && (
-                    <span className="metadata-item">
-                      📊 {message.findings_count} findings
-                    </span>
+                    <div className="metadata-item">
+                      <svg className="metadata-icon" viewBox="0 0 24 24" fill="none">
+                        <line x1="18" y1="20" x2="18" y2="10" stroke="currentColor" strokeWidth="2"/>
+                        <line x1="12" y1="20" x2="12" y2="4" stroke="currentColor" strokeWidth="2"/>
+                        <line x1="6" y1="20" x2="6" y2="14" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      {message.findings_count} findings
+                    </div>
                   )}
                   {message.tools_used && message.tools_used.length > 0 && (
-                    <span className="metadata-item">
-                      🔧 Tools: {message.tools_used.join(', ')}
-                    </span>
+                    <div className="metadata-item">
+                      <svg className="metadata-icon" viewBox="0 0 24 24" fill="none">
+                        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      Tools: {message.tools_used.join(', ')}
+                    </div>
                   )}
                   {message.execution_time && (
-                    <span className="metadata-item">
-                      ⏱️ {message.execution_time.toFixed(2)}s
-                    </span>
+                    <div className="metadata-item">
+                      <svg className="metadata-icon" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2"/>
+                        <polyline points="12,6 12,12 16,14" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      {message.execution_time.toFixed(2)}s
+                    </div>
                   )}
                 </div>
               )}
@@ -451,10 +569,22 @@ function App() {
           {isLoading && (
             <div className="message assistant loading">
               <div className="message-header">
-                <span className="role">🤖 NixProbe</span>
+                <div className="message-avatar">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2" stroke="currentColor" strokeWidth="2"/>
+                    <line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" strokeWidth="2"/>
+                    <line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" strokeWidth="2"/>
+                  </svg>
+                </div>
+                <div className="message-info">
+                  <span className="role-name">NixProbe</span>
+                </div>
               </div>
               <div className="message-content">
-                <p>Analyzing your system... 🔍</p>
+                <div className="loading-content">
+                  <div className="loading-spinner"></div>
+                  <p>Analyzing your system...</p>
+                </div>
               </div>
             </div>
           )}
@@ -474,10 +604,18 @@ function App() {
             disabled={isLoading || !inputValue.trim()}
             className="send-button"
           >
-            {isLoading ? '⏳' : '🚀'}
+            {isLoading ? (
+              <div className="loading-spinner small"></div>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none">
+                <line x1="22" y1="2" x2="11" y2="13" stroke="currentColor" strokeWidth="2"/>
+                <polygon points="22,2 15,22 11,13 2,9 22,2" fill="currentColor"/>
+              </svg>
+            )}
           </button>
         </div>
-      </main>
+        </main>
+      </div>
 
       {/* SSH Connection Modal */}
       {showConnectionModal && (
@@ -509,7 +647,12 @@ function App() {
                   private_key_path: '',
                   private_key_passphrase: ''
                 });
-              }} className="close-btn">✕</button>
+              }} className="close-btn">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" strokeWidth="2"/>
+                  <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" strokeWidth="2"/>
+                </svg>
+              </button>
             </div>
             
             <div className="modal-body">
@@ -631,39 +774,63 @@ function App() {
       {/* Connection Management Panel */}
       {connections.length > 0 && (
         <div className="connections-panel">
-          <h4>🔗 SSH Connections ({connections.length})</h4>
+          <div className="panel-header">
+            <svg className="panel-icon" viewBox="0 0 24 24" fill="none">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" stroke="currentColor" strokeWidth="2"/>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" stroke="currentColor" strokeWidth="2"/>
+            </svg>
+            <h4>SSH Connections ({connections.length})</h4>
+          </div>
           <div className="connections-list">
             {connections.map((conn) => (
               <div key={conn.id} className={`connection-item ${conn.active ? 'active' : 'inactive'}`}>
                 <div className="connection-info">
-                  <span className="connection-name">{conn.name}</span>
+                  <div className="connection-header">
+                    <span className="connection-name">{conn.name}</span>
+                    <div className={`connection-status ${conn.active ? 'online' : 'offline'}`}>
+                      <div className="status-dot"></div>
+                      {conn.active ? 'Connected' : 'Disconnected'}
+                    </div>
+                  </div>
                   <span className="connection-details">{conn.username}@{conn.host}:{conn.port}</span>
-                  <span className={`connection-status ${conn.active ? 'online' : 'offline'}`}>
-                    {conn.active ? '🟢 Connected' : '🔴 Disconnected'}
-                  </span>
                 </div>
                 
                 <div className="connection-actions">
                   <button 
                     onClick={() => testConnection(conn.id)}
-                    className="test-btn"
+                    className="action-btn test-btn"
                     title="Test Connection"
                   >
-                    🧪
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2"/>
+                      <polyline points="22,4 12,14.01 9,11.01" stroke="currentColor" strokeWidth="2"/>
+                    </svg>
                   </button>
                   <button 
                     onClick={() => setSelectedTarget(conn.id)}
-                    className={`select-btn ${selectedTarget === conn.id ? 'selected' : ''}`}
+                    className={`action-btn select-btn ${selectedTarget === conn.id ? 'selected' : ''}`}
                     title="Select as Target"
                   >
-                    {selectedTarget === conn.id ? '✅' : '📌'}
+                    {selectedTarget === conn.id ? (
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2"/>
+                        <polyline points="22,4 12,14.01 9,11.01" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                    )}
                   </button>
                   <button 
                     onClick={() => deleteConnection(conn.id)}
-                    className="delete-btn"
+                    className="action-btn delete-btn"
                     title="Delete Connection"
                   >
-                    🗑️
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <polyline points="3,6 5,6 21,6" stroke="currentColor" strokeWidth="2"/>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2"/>
+                    </svg>
                   </button>
                 </div>
               </div>

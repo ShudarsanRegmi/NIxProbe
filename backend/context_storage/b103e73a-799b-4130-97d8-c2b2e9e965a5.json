@@ -1,0 +1,121 @@
+{
+  "session_id": "b103e73a-799b-4130-97d8-c2b2e9e965a5",
+  "created_at": "2025-10-15T07:03:59.506483",
+  "last_active": "2025-10-15T07:04:22.838031",
+  "target_system": "aparichit@127.0.0.1:22",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: b103e73a-799b-4130-97d8-c2b2e9e965a5\nTarget system: Not specified\nSession started: 2025-10-15 07:03:59\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-15T07:03:59.506596",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Hello",
+      "timestamp": "2025-10-15T07:03:59.510564",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T07:03:59.511991",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "\ud83d\udc4b Hello! I'm **NixProbe**, your Linux security analysis assistant. I can help you analyze system security, scan for vulnerabilities, and provide security recommendations. How can I help you today?",
+      "timestamp": "2025-10-15T07:03:59.513642",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "what is my name?",
+      "timestamp": "2025-10-15T07:04:09.979559",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T07:04:09.981502",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "I don't see that you've introduced yourself yet in our conversation. Feel free to tell me your name! How can I help you with system security analysis?",
+      "timestamp": "2025-10-15T07:04:09.984656",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "my name is shud?",
+      "timestamp": "2025-10-15T07:04:14.352742",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T07:04:14.354833",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Nice to meet you, Shud! I'll remember your name for our conversation. How can I assist you with system security analysis today?",
+      "timestamp": "2025-10-15T07:04:14.358454",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "what is my name?",
+      "timestamp": "2025-10-15T07:04:22.830964",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T07:04:22.833280",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "Yes, I remember! Your name is Shud. \ud83d\ude0a How can I help you with your system security today?",
+      "timestamp": "2025-10-15T07:04:22.838010",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}
