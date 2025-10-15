@@ -1,0 +1,69 @@
+{
+  "session_id": "6e4d76e8-a3f4-4b74-adcf-5cb56ffef2f2",
+  "created_at": "2025-10-15T13:13:09.887746",
+  "last_active": "2025-10-15T13:13:20.726379",
+  "target_system": "aparichit@127.0.0.1:22",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: 6e4d76e8-a3f4-4b74-adcf-5cb56ffef2f2\nTarget system: Not specified\nSession started: 2025-10-15 13:13:09\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-15T13:13:09.887825",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Analyze user accounts, group memberships, SUID binaries and potential privilege escalation risks",
+      "timestamp": "2025-10-15T13:13:09.890162",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T13:13:09.891027",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "\ud83d\udc4b Hello! I'm **NixProbe**, your Linux security analysis assistant. I can help you analyze system security, scan for vulnerabilities, and provide security recommendations. How can I help you today?",
+      "timestamp": "2025-10-15T13:13:09.894784",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Analyze user accounts, group memberships, SUID binaries and potential privilege escalation risks",
+      "timestamp": "2025-10-15T13:13:20.719667",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T13:13:20.722278",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "\ud83d\udc4b Hello! I'm **NixProbe**, your Linux security analysis assistant. I can help you analyze system security, scan for vulnerabilities, and provide security recommendations. How can I help you today?",
+      "timestamp": "2025-10-15T13:13:20.726361",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}

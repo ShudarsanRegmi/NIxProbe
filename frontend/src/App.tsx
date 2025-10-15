@@ -346,6 +346,142 @@ function App() {
     }
   };
 
+  const handleScenarioClick = async (scenarioQuery: string) => {
+    if (isLoading) return;
+    
+    setInputValue(scenarioQuery);
+    
+    // Create and send the message directly
+    const userMessage: ChatMessage = {
+      role: 'user',
+      content: scenarioQuery,
+      timestamp: new Date().toISOString()
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+    setInputValue('');
+    setIsLoading(true);
+
+    try {
+      const startTime = Date.now();
+      
+      // Prepare request body with session management
+      const requestBody: any = {
+        query: scenarioQuery,
+        target_id: selectedTarget || undefined,
+        format: 'json'
+      };
+      
+      // Include session_id if we have one (for conversation continuity)
+      if (sessionId) {
+        requestBody.session_id = sessionId;
+      }
+      
+      const response = await fetch(`${API_BASE}/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestBody)
+      });
+
+      const result = await response.json();
+      const executionTime = (Date.now() - startTime) / 1000;
+      
+      // Extract and store session_id from response for future requests
+      if (result.data?.session_id && !sessionId) {
+        setSessionId(result.data.session_id);
+        console.log('🆔 Session ID set:', result.data.session_id);
+      }
+
+      if (result.success) {
+        let content = '';
+        
+        // Check if it's a conversational response
+        if (result.response) {
+          content = result.response;
+        } else {
+          // Security analysis response
+          const analysisData = result.data || result;
+          
+          // Create formatted content from analysis data
+          content = `📋 **${result.analysis_summary || analysisData.analysis_summary || 'Security Analysis'}**\n\n`;
+          
+          if (result.risk_level || analysisData.risk_level) {
+            const riskLevel = result.risk_level || analysisData.risk_level;
+            const riskEmojiMap: Record<string, string> = {
+              'LOW': '🟢',
+              'MEDIUM': '🟡', 
+              'HIGH': '🟠',
+              'CRITICAL': '🔴',
+              'INFO': 'ℹ️'
+            };
+            const riskEmoji = riskEmojiMap[riskLevel] || '⚪';
+            content += `${riskEmoji} **Risk Level:** ${riskLevel}\n\n`;
+          }
+        
+          if (analysisData.findings && analysisData.findings.length > 0) {
+          content += `🔍 **Security Findings:**\n`;
+          analysisData.findings.forEach((finding: any, index: number) => {
+            const severityEmojiMap: Record<string, string> = {
+              'LOW': '🟢',
+              'MEDIUM': '🟡',
+              'HIGH': '🟠', 
+              'CRITICAL': '🔴'
+            };
+            const severityEmoji = severityEmojiMap[finding.severity] || '⚪';
+            
+            content += `${index + 1}. [${finding.category}] ${severityEmoji} ${finding.severity}\n`;
+            content += `   ${finding.finding}\n`;
+            if (finding.remediation) {
+              content += `   💡 **Remediation:** ${finding.remediation}\n`;
+            }
+            content += '\n';
+          });
+          }
+        
+          if (analysisData.recommendations && analysisData.recommendations.length > 0) {
+            content += `💡 **Recommendations:**\n`;
+            analysisData.recommendations.forEach((rec: string, index: number) => {
+              content += `${index + 1}. ${rec}\n`;
+            });
+          }
+        }
+
+        const assistantMessage: ChatMessage = {
+          role: 'assistant',
+          content: content,
+          timestamp: new Date().toISOString(),
+          findings_count: result.findings?.length || 0,
+          execution_time: executionTime,
+          analysis_data: result.data || result
+        };
+        
+        setMessages(prev => [...prev, assistantMessage]);
+      } else {
+        // Handle error response
+        const errorMessage: ChatMessage = {
+          role: 'assistant',
+          content: `❌ Analysis failed: ${result.error || 'Unknown error occurred'}`,
+          timestamp: new Date().toISOString(),
+          error: true
+        };
+        setMessages(prev => [...prev, errorMessage]);
+      }
+    } catch (error) {
+      console.error('Analysis request failed:', error);
+      const errorMessage: ChatMessage = {
+        role: 'assistant',
+        content: 'Sorry, I encountered an error processing your request. Please make sure the backend server is running.',
+        timestamp: new Date().toISOString(),
+        error: true
+      };
+      setMessages(prev => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="app">
       <header className="app-header">
@@ -464,37 +600,84 @@ function App() {
               <h3>Welcome to NixProbe</h3>
               <p>Your AI-powered Linux security analysis assistant with conversation memory.</p>
               
-              <div className="example-queries">
-                <h4>Example Queries:</h4>
-                <div className="query-grid">
-                  <div className="query-item">
+              <div className="security-scenarios">
+                <h4>🛡️ Security Assessment Scenarios</h4>
+                <div className="scenarios-grid">
+                  <button className="scenario-btn" onClick={() => handleScenarioClick("Perform comprehensive network security analysis including firewall rules, open ports, and running network services")}>
                     <svg viewBox="0 0 24 24" fill="none">
-                      <path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                      <path d="M21 12c-1.5 0-3-1-3-3s1.5-3 3-3 3 1 3 3-1.5 3-3 3" stroke="currentColor" strokeWidth="2"/>
-                      <path d="M3 12c1.5 0 3-1 3-3S4.5 6 3 6s-3 1-3 3 1.5 3 3 3" stroke="currentColor" strokeWidth="2"/>
+                      <path d="M16 3C19.866 3 23 6.134 23 10C23 13.866 19.866 17 16 17H8C4.134 17 1 13.866 1 10C1 6.134 4.134 3 8 3H16Z" stroke="currentColor" strokeWidth="2"/>
+                      <circle cx="8" cy="10" r="2" fill="currentColor"/>
+                      <circle cx="16" cy="10" r="2" fill="currentColor"/>
                     </svg>
-                    Check for SUID binaries on the system
-                  </div>
-                  <div className="query-item">
+                    <div>
+                      <h5>Network Security</h5>
+                      <p>Firewall, ports & services</p>
+                    </div>
+                  </button>
+                  
+                  <button className="scenario-btn" onClick={() => handleScenarioClick("Analyze user accounts, group memberships, SUID binaries and potential privilege escalation risks")}>
                     <svg viewBox="0 0 24 24" fill="none">
-                      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2"/>
-                      <path d="M12 1v6m0 6v6" stroke="currentColor" strokeWidth="2"/>
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="2"/>
+                      <circle cx="12" cy="7" r="4" stroke="currentColor" strokeWidth="2"/>
                     </svg>
-                    What services are running and listening on ports?
-                  </div>
-                  <div className="query-item">
+                    <div>
+                      <h5>User & Privileges</h5>
+                      <p>SUID, sudo & escalation</p>
+                    </div>
+                  </button>
+                  
+                  <button className="scenario-btn" onClick={() => handleScenarioClick("Assess file system security, check for world-writable files, exposed SSH keys and sensitive data")}>
                     <svg viewBox="0 0 24 24" fill="none">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" strokeWidth="2"/>
                       <polyline points="14,2 14,8 20,8" stroke="currentColor" strokeWidth="2"/>
                     </svg>
-                    Analyze recent security events in logs
-                  </div>
-                  <div className="query-item">
+                    <div>
+                      <h5>File System Security</h5>
+                      <p>Permissions & sensitive data</p>
+                    </div>
+                  </button>
+                  
+                  <button className="scenario-btn" onClick={() => handleScenarioClick("Analyze running processes, active services and their security configurations")}>
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2"/>
+                      <path d="M12 1v6m0 6v6" stroke="currentColor" strokeWidth="2"/>
+                    </svg>
+                    <div>
+                      <h5>Process & Services</h5>
+                      <p>Running processes & configs</p>
+                    </div>
+                  </button>
+                  
+                  <button className="scenario-btn" onClick={() => handleScenarioClick("Evaluate system hardening, security compliance and configuration best practices")}>
                     <svg viewBox="0 0 24 24" fill="none">
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" stroke="currentColor" strokeWidth="2"/>
                       <circle cx="12" cy="16" r="1" fill="currentColor"/>
                     </svg>
-                    Show me current firewall rules
+                    <div>
+                      <h5>System Hardening</h5>
+                      <p>Compliance & best practices</p>
+                    </div>
+                  </button>
+                  
+                  <button className="scenario-btn comprehensive" onClick={() => handleScenarioClick("Run comprehensive security assessment covering all security areas")}>
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                    <div>
+                      <h5>🔥 Full Security Audit</h5>
+                      <p>Complete assessment</p>
+                    </div>
+                  </button>
+                </div>
+                
+                <div className="example-queries">
+                  <h4>Or ask questions like:</h4>
+                  <div className="query-examples">
+                    <span onClick={() => handleScenarioClick("Check open ports and firewall status")}>• Check open ports and firewall status</span>
+                    <span onClick={() => handleScenarioClick("Show me current user accounts and sudo access")}>• Show me current user accounts and sudo access</span>
+                    <span onClick={() => handleScenarioClick("Find world-writable files and SSH keys")}>• Find world-writable files and SSH keys</span>
                   </div>
                 </div>
               </div>

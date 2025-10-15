@@ -263,9 +263,102 @@
 }
 
 .welcome-message p {
-  margin: 0 0 2rem 0;
+  margin: 0 0 1.5rem 0;
   color: #7d8590;
   font-size: 1rem;
+}
+
+/* Security Scenarios */
+.security-scenarios {
+  margin-top: 0;
+}
+
+.security-scenarios h4 {
+  margin: 0 0 1rem 0;
+  color: #f0f6fc;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.scenarios-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.scenario-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  color: #f0f6fc;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-height: 70px;
+}
+
+.scenario-btn:hover {
+  background: #161b22;
+  border-color: #58a6ff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(88, 166, 255, 0.15);
+}
+
+.scenario-btn.comprehensive {
+  background: linear-gradient(135deg, #1f6feb 0%, #58a6ff 100%);
+  border-color: #58a6ff;
+  color: white;
+}
+
+.scenario-btn.comprehensive:hover {
+  background: linear-gradient(135deg, #2981ff 0%, #6bb3ff 100%);
+  border-color: #6bb3ff;
+}
+
+.scenario-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.scenario-btn div {
+  flex: 1;
+}
+
+.scenario-btn h5 {
+  margin: 0 0 0.25rem 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.scenario-btn p {
+  margin: 0;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.query-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.query-examples span {
+  color: #58a6ff;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0.25rem 0;
+}
+
+.query-examples span:hover {
+  color: #79c0ff;
+  text-decoration: underline;
 }
 
 .example-queries h4 {

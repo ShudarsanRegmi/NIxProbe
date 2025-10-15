@@ -1,0 +1,95 @@
+{
+  "session_id": "23abfd65-1863-4733-acb5-bca6fadff8c3",
+  "created_at": "2025-10-15T12:44:53.503459",
+  "last_active": "2025-10-15T12:46:08.462753",
+  "target_system": "aparichit@127.0.0.1:22",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: 23abfd65-1863-4733-acb5-bca6fadff8c3\nTarget system: Not specified\nSession started: 2025-10-15 12:44:53\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-15T12:44:53.503525",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "how many users are there in system? who has login?",
+      "timestamp": "2025-10-15T12:44:53.506971",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T12:44:53.508011",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "I am unable to connect to the system to retrieve the requested information. It seems there's a connectivity issue.",
+      "timestamp": "2025-10-15T12:44:58.874981",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "how many users are there in system? who has login?",
+      "timestamp": "2025-10-15T12:45:52.744133",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T12:45:52.746004",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "I am still unable to connect to the system to retrieve the requested information. It seems there's a persistent connectivity issue.",
+      "timestamp": "2025-10-15T12:45:55.462913",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "how many users are there in system? who has login?\n\n",
+      "timestamp": "2025-10-15T12:46:06.989198",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T12:46:06.991294",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "I am still unable to connect to the system to retrieve the requested information. It seems there's a persistent connectivity issue, so I cannot tell you how many users are on the system or who has login access.",
+      "timestamp": "2025-10-15T12:46:08.462736",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}
