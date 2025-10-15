@@ -179,6 +179,13 @@ svg {
   color: #7d8590;
 }
 
+.welcome-content p.subtitle {
+  margin: 0 0 3rem;
+  font-size: 0.95rem;
+  color: #8b949e;
+  font-style: italic;
+}
+
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -212,6 +219,113 @@ svg {
   height: 20px;
   color: #58a6ff;
   flex-shrink: 0;
+}
+
+/* Security Scenarios */
+.security-scenarios {
+  width: 100%;
+}
+
+.security-scenarios h4 {
+  margin: 0 0 1.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #f0f6fc;
+  text-align: center;
+}
+
+.scenarios-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.scenario-btn {
+  padding: 1.5rem;
+  background: #21262d;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  color: #c9d1d9;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  text-align: left;
+  transition: all 0.2s ease;
+}
+
+.scenario-btn:hover {
+  background: #30363d;
+  border-color: #58a6ff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(88, 166, 255, 0.15);
+}
+
+.scenario-btn.comprehensive {
+  background: linear-gradient(135deg, #1f6feb 0%, #58a6ff 100%);
+  border-color: #58a6ff;
+  color: white;
+}
+
+.scenario-btn.comprehensive:hover {
+  background: linear-gradient(135deg, #2981ff 0%, #6bb3ff 100%);
+  border-color: #6bb3ff;
+}
+
+.scenario-btn svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+
+.scenario-btn div h5 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+.scenario-btn div p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #7d8590;
+  line-height: 1.4;
+}
+
+.scenario-btn.comprehensive div p {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.example-queries {
+  text-align: center;
+}
+
+.example-queries h4 {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #7d8590;
+}
+
+.query-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.query-examples span {
+  color: #58a6ff;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: color 0.2s ease;
+}
+
+.query-examples span:hover {
+  color: #79c0ff;
+  text-decoration: underline;
 }
 
 /* Messages */

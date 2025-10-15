@@ -1,0 +1,43 @@
+{
+  "session_id": "d4f45172-d158-433b-a073-d06af971dc1e",
+  "created_at": "2025-10-15T14:10:20.290543",
+  "last_active": "2025-10-15T14:10:20.300506",
+  "target_system": "aparichit@127.0.0.1:22",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: d4f45172-d158-433b-a073-d06af971dc1e\nTarget system: aparichit@127.0.0.1:22\nSession started: 2025-10-15 14:10:20\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-15T14:10:20.290575",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "system info",
+      "timestamp": "2025-10-15T14:10:20.291407",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T14:10:20.291842",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "**Command:** `uname -a; cat /etc/os-release | head -5`\n\n**Output:**\n```\nLinux SUSHANKYA 6.8.0-64-generic #67~22.04.1-Ubuntu SMP PREEMPT_DYNAMIC Tue Jun 24 15:19:46 UTC 2 x86_64 x86_64 x86_64 GNU/Linux\nPRETTY_NAME=\"Ubuntu 22.04.5 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"\nVERSION=\"22.04.5 LTS (Jammy Jellyfish)\"\nVERSION_CODENAME=jammy\n```",
+      "timestamp": "2025-10-15T14:10:20.300500",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}

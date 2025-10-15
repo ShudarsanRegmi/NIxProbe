@@ -46,7 +46,7 @@ class SecurityScenarios:
         self.ssh_manager = ssh_manager
         self.executor = ThreadPoolExecutor(max_workers=5)
         
-    def execute_command_with_timeout(self, connection_id: str, command: str, timeout: int = 20) -> CommandResult:
+    def execute_command_with_timeout(self, connection_id: str, command: str, timeout: int = 60) -> CommandResult:
         """Execute a single command with timeout handling"""
         start_time = time.time()
         
@@ -95,7 +95,7 @@ class SecurityScenarios:
                 timeout=False
             )
 
-    def execute_commands_parallel(self, connection_id: str, commands: Dict[str, str], timeout: int = 20) -> Dict[str, CommandResult]:
+    def execute_commands_parallel(self, connection_id: str, commands: Dict[str, str], timeout: int = 60) -> Dict[str, CommandResult]:
         """Execute multiple commands in parallel with timeout handling"""
         results = {}
         
@@ -147,23 +147,8 @@ class SecurityScenarios:
         }
         
         try:
-            # Check if connection is available first
-            test_result = self.ssh_manager.execute_command(connection_id, "echo 'connection_test'", timeout=5)
-            if not test_result.get("success", False):
-                return ScenarioResult(
-                    scenario_name=scenario_name,
-                    success=False,
-                    commands_executed=[],
-                    analysis={},
-                    risk_level="UNKNOWN",
-                    findings=[],
-                    recommendations=[],
-                    execution_time=0.0,
-                    error=f"Connection not available: {test_result.get('error', 'Unknown connection error')}"
-                )
-            
-            # Execute commands in parallel with reduced timeout
-            results = self.execute_commands_parallel(connection_id, commands, timeout=20)
+            # Execute commands in parallel with 90s timeout per command
+            results = self.execute_commands_parallel(connection_id, commands, timeout=90)
             
             # Analyze results
             analysis = self._analyze_network_security(results)
@@ -330,22 +315,7 @@ class SecurityScenarios:
         }
         
         try:
-            # Check connection first
-            test_result = self.ssh_manager.execute_command(connection_id, "echo 'connection_test'", timeout=5)
-            if not test_result.get("success", False):
-                return ScenarioResult(
-                    scenario_name=scenario_name,
-                    success=False,
-                    commands_executed=[],
-                    analysis={},
-                    risk_level="UNKNOWN",
-                    findings=[],
-                    recommendations=[],
-                    execution_time=0.0,
-                    error=f"Connection not available: {test_result.get('error', 'Unknown connection error')}"
-                )
-            
-            results = self.execute_commands_parallel(connection_id, commands, timeout=20)
+            results = self.execute_commands_parallel(connection_id, commands, timeout=120)
             analysis = self._analyze_user_privileges(results)
             
             execution_time = time.time() - start_time
@@ -510,22 +480,7 @@ class SecurityScenarios:
         }
         
         try:
-            # Check connection first
-            test_result = self.ssh_manager.execute_command(connection_id, "echo 'connection_test'", timeout=5)
-            if not test_result.get("success", False):
-                return ScenarioResult(
-                    scenario_name=scenario_name,
-                    success=False,
-                    commands_executed=[],
-                    analysis={},
-                    risk_level="UNKNOWN",
-                    findings=[],
-                    recommendations=[],
-                    execution_time=0.0,
-                    error=f"Connection not available: {test_result.get('error', 'Unknown connection error')}"
-                )
-            
-            results = self.execute_commands_parallel(connection_id, commands, timeout=25)  # Reduced timeout
+            results = self.execute_commands_parallel(connection_id, commands, timeout=180)  # Longer timeout for file system operations
             analysis = self._analyze_filesystem_security(results)
             
             execution_time = time.time() - start_time
@@ -676,22 +631,7 @@ class SecurityScenarios:
         }
         
         try:
-            # Check connection first
-            test_result = self.ssh_manager.execute_command(connection_id, "echo 'connection_test'", timeout=5)
-            if not test_result.get("success", False):
-                return ScenarioResult(
-                    scenario_name=scenario_name,
-                    success=False,
-                    commands_executed=[],
-                    analysis={},
-                    risk_level="UNKNOWN", 
-                    findings=[],
-                    recommendations=[],
-                    execution_time=0.0,
-                    error=f"Connection not available: {test_result.get('error', 'Unknown connection error')}"
-                )
-            
-            results = self.execute_commands_parallel(connection_id, commands, timeout=20)
+            results = self.execute_commands_parallel(connection_id, commands, timeout=90)
             analysis = self._analyze_process_security(results)
             
             execution_time = time.time() - start_time
@@ -841,22 +781,7 @@ class SecurityScenarios:
         }
         
         try:
-            # Check connection first
-            test_result = self.ssh_manager.execute_command(connection_id, "echo 'connection_test'", timeout=5)
-            if not test_result.get("success", False):
-                return ScenarioResult(
-                    scenario_name=scenario_name,
-                    success=False,
-                    commands_executed=[],
-                    analysis={},
-                    risk_level="UNKNOWN",
-                    findings=[],
-                    recommendations=[],
-                    execution_time=0.0,
-                    error=f"Connection not available: {test_result.get('error', 'Unknown connection error')}"
-                )
-            
-            results = self.execute_commands_parallel(connection_id, commands, timeout=20)
+            results = self.execute_commands_parallel(connection_id, commands, timeout=120)
             analysis = self._analyze_system_hardening(results)
             
             execution_time = time.time() - start_time

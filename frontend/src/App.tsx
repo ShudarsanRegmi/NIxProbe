@@ -406,37 +406,88 @@ function App() {
                 </div>
                 <h2>Welcome to NixProbe</h2>
                 <p>AI-powered Linux security analysis with conversation memory</p>
+                <p className="subtitle">Choose from comprehensive security assessment scenarios or ask custom security questions</p>
                 
-                <div className="quick-actions">
-                  <button onClick={() => handleScenarioClick("check for open ports")} className="quick-action">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <rect x="2" y="3" width="20" height="14" rx="2" stroke="currentColor" strokeWidth="2"/>
-                      <line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" strokeWidth="2"/>
-                    </svg>
-                    Check Open Ports
-                  </button>
-                  <button onClick={() => handleScenarioClick("network security analysis")} className="quick-action">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2"/>
-                      <path d="M12 1v6m0 6v6" stroke="currentColor" strokeWidth="2"/>
-                    </svg>
-                    Network Security
-                  </button>
-                  <button onClick={() => handleScenarioClick("running processes")} className="quick-action">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2"/>
-                      <path d="M9 9h6v6H9z" stroke="currentColor" strokeWidth="2"/>
-                    </svg>
-                    Running Processes
-                  </button>
-                  <button onClick={() => handleScenarioClick("system info")} className="quick-action">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2"/>
-                      <line x1="12" y1="16" x2="12" y2="12" stroke="currentColor" strokeWidth="2"/>
-                      <line x1="12" y1="8" x2="12.01" y2="8" stroke="currentColor" strokeWidth="2"/>
-                    </svg>
-                    System Info
-                  </button>
+                <div className="security-scenarios">
+                  <h4>🛡️ Comprehensive Security Assessment Scenarios</h4>
+                  <div className="scenarios-grid">
+                    <button className="scenario-btn" onClick={() => handleScenarioClick("Perform comprehensive network security analysis including firewall rules, open ports, and running network services")}>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M16 3C19.866 3 23 6.134 23 10C23 13.866 19.866 17 16 17H8C4.134 17 1 13.866 1 10C1 6.134 4.134 3 8 3H16Z" stroke="currentColor" strokeWidth="2"/>
+                        <circle cx="8" cy="10" r="2" fill="currentColor"/>
+                        <circle cx="16" cy="10" r="2" fill="currentColor"/>
+                      </svg>
+                      <div>
+                        <h5>Network Security</h5>
+                        <p>Firewall, ports & services</p>
+                      </div>
+                    </button>
+                    
+                    <button className="scenario-btn" onClick={() => handleScenarioClick("Analyze user accounts, group memberships, SUID binaries and potential privilege escalation risks")}>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="2"/>
+                        <circle cx="12" cy="7" r="4" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      <div>
+                        <h5>User & Privileges</h5>
+                        <p>SUID, sudo & escalation</p>
+                      </div>
+                    </button>
+                    
+                    <button className="scenario-btn" onClick={() => handleScenarioClick("Assess file system security, check for world-writable files, exposed SSH keys and sensitive data")}>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" strokeWidth="2"/>
+                        <polyline points="14,2 14,8 20,8" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      <div>
+                        <h5>File System Security</h5>
+                        <p>Permissions & sensitive data</p>
+                      </div>
+                    </button>
+                    
+                    <button className="scenario-btn" onClick={() => handleScenarioClick("Analyze running processes, active services and their security configurations")}>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2"/>
+                        <path d="M12 1v6m0 6v6" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      <div>
+                        <h5>Process & Services</h5>
+                        <p>Running processes & configs</p>
+                      </div>
+                    </button>
+                    
+                    <button className="scenario-btn" onClick={() => handleScenarioClick("Evaluate system hardening, security compliance and configuration best practices")}>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" stroke="currentColor" strokeWidth="2"/>
+                        <circle cx="12" cy="16" r="1" fill="currentColor"/>
+                      </svg>
+                      <div>
+                        <h5>System Hardening</h5>
+                        <p>Compliance & best practices</p>
+                      </div>
+                    </button>
+                    
+                    <button className="scenario-btn comprehensive" onClick={() => handleScenarioClick("Run comprehensive security assessment covering all security areas")}>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                      <div>
+                        <h5>🔥 Full Security Audit</h5>
+                        <p>Complete assessment</p>
+                      </div>
+                    </button>
+                  </div>
+                  
+                  <div className="example-queries">
+                    <h4>Or ask questions like:</h4>
+                    <div className="query-examples">
+                      <span onClick={() => handleScenarioClick("Check open ports and firewall status")}>• Check open ports and firewall status</span>
+                      <span onClick={() => handleScenarioClick("Show me current user accounts and sudo access")}>• Show me current user accounts and sudo access</span>
+                      <span onClick={() => handleScenarioClick("Find world-writable files and SSH keys")}>• Find world-writable files and SSH keys</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
