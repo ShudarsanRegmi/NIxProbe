@@ -72,6 +72,7 @@ function App() {
   const [connections, setConnections] = useState<SSHConnection[]>([]);
   const [selectedTarget, setSelectedTarget] = useState<string>('');
   const [showConnectionModal, setShowConnectionModal] = useState(false);
+  const [showConnectionsPanel, setShowConnectionsPanel] = useState(false);
   const [newConnection, setNewConnection] = useState<NewConnection>({
     host: '',
     port: 22,
@@ -112,16 +113,58 @@ function App() {
 
   const loadConnections = async () => {
     try {
+      // First try to load from local storage
+      const savedConnections = localStorage.getItem('nixprobe_connections');
+      if (savedConnections) {
+        const parsed = JSON.parse(savedConnections);
+        setConnections(parsed);
+        
+        // Set first connection as default target if none selected
+        if (!selectedTarget && parsed.length > 0) {
+          setSelectedTarget(parsed[0].id);
+        }
+      }
+      
+      // Also try to load from backend (for backup/sync)
       const response = await fetch(`${API_BASE}/connections`);
       const data = await response.json();
-      setConnections(data.connections || []);
       
-      // Set first connection as default target if none selected
-      if (!selectedTarget && data.connections?.length > 0) {
-        setSelectedTarget(data.connections[0].id);
+      if (data.connections && data.connections.length > 0) {
+        // Merge with local storage, prioritizing local storage
+        const backendConnections = data.connections;
+        const localConnections = savedConnections ? JSON.parse(savedConnections) : [];
+        
+        // Create a map to avoid duplicates (by host+username combination)
+        const connectionMap = new Map();
+        
+        // Add local connections first
+        localConnections.forEach((conn: SSHConnection) => {
+          connectionMap.set(`${conn.host}:${conn.username}`, conn);
+        });
+        
+        // Add backend connections if not already present
+        backendConnections.forEach((conn: SSHConnection) => {
+          const key = `${conn.host}:${conn.username}`;
+          if (!connectionMap.has(key)) {
+            connectionMap.set(key, conn);
+          }
+        });
+        
+        const mergedConnections = Array.from(connectionMap.values());
+        setConnections(mergedConnections);
+        
+        // Save merged connections to local storage
+        localStorage.setItem('nixprobe_connections', JSON.stringify(mergedConnections));
       }
+      
     } catch (error) {
       console.error('Failed to load connections:', error);
+      // Fallback to local storage only
+      const savedConnections = localStorage.getItem('nixprobe_connections');
+      if (savedConnections) {
+        const parsed = JSON.parse(savedConnections);
+        setConnections(parsed);
+      }
     }
   };
 
@@ -136,36 +179,115 @@ function App() {
         private_key_passphrase: ''
       };
 
-      const response = await fetch(`${API_BASE}/connections`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(connectionData)
-      });
+      // Generate a unique ID for the connection
+      const connectionId = `${connectionData.host}_${connectionData.username}_${Date.now()}`;
+      const newConnectionWithId: SSHConnection = {
+        id: connectionId,
+        name: connectionData.name || `${connectionData.username}@${connectionData.host}`,
+        host: connectionData.host,
+        port: connectionData.port,
+        username: connectionData.username,
+        active: false
+      };
 
-      const result = await response.json();
-      
-      if (result.success) {
-        await loadConnections(); // Reload connections
-        setShowConnectionModal(false);
-        // Reset form
-        setNewConnection({
-          host: '',
-          port: 22,
-          username: '',
-          password: '',
-          name: '',
-          private_key_path: '',
-          private_key_passphrase: ''
+      // Add to local storage immediately
+      const updatedConnections = [...connections, newConnectionWithId];
+      setConnections(updatedConnections);
+      localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+
+      // Try to add to backend (optional)
+      try {
+        const response = await fetch(`${API_BASE}/connections`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(connectionData)
         });
-        setUsePrivateKey(false);
-      } else {
-        alert(`Failed to add connection: ${result.error}`);
+        
+        const result = await response.json();
+        if (result.success) {
+          console.log('✅ Connection also saved to backend');
+        }
+      } catch (backendError) {
+        console.warn('⚠️ Failed to save to backend, but saved locally:', backendError);
       }
+
+      setShowConnectionModal(false);
+      // Reset form
+      setNewConnection({
+        host: '',
+        port: 22,
+        username: '',
+        password: '',
+        name: '',
+        private_key_path: '',
+        private_key_passphrase: ''
+      });
+      setUsePrivateKey(false);
+      
+      alert('✅ Connection saved successfully!');
+      
     } catch (error) {
       console.error('Failed to add connection:', error);
       alert('Failed to add connection. Please check your input.');
+    }
+  };
+
+  const testConnection = async (connectionId: string) => {
+    const connection = connections.find(c => c.id === connectionId);
+    if (!connection) return;
+
+    try {
+      const response = await fetch(`${API_BASE}/connections/${encodeURIComponent(connectionId)}/test`, {
+        method: 'POST'
+      });
+      const result = await response.json();
+      
+      if (result.success) {
+        alert(`✅ Connection successful! Connected as: ${result.connected_as || connection.username}`);
+        
+        // Update connection status in local storage
+        const updatedConnections = connections.map(c => 
+          c.id === connectionId ? { ...c, active: true } : c
+        );
+        setConnections(updatedConnections);
+        localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+      } else {
+        alert(`❌ Connection failed: ${result.error || 'Unknown error'}`);
+        
+        // Update connection status in local storage
+        const updatedConnections = connections.map(c => 
+          c.id === connectionId ? { ...c, active: false } : c
+        );
+        setConnections(updatedConnections);
+        localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+      }
+    } catch (error) {
+      console.error('Connection test failed:', error);
+      alert('❌ Connection test failed. Please check if the backend is running.');
+    }
+  };
+
+  const deleteConnection = (connectionId: string) => {
+    if (!confirm('Are you sure you want to delete this connection?')) return;
+    
+    const updatedConnections = connections.filter(c => c.id !== connectionId);
+    setConnections(updatedConnections);
+    localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+    
+    // Clear selection if deleted connection was selected
+    if (selectedTarget === connectionId) {
+      setSelectedTarget(updatedConnections.length > 0 ? updatedConnections[0].id : '');
+    }
+    
+    // Also try to delete from backend (optional)
+    try {
+      fetch(`${API_BASE}/connections/${encodeURIComponent(connectionId)}`, {
+        method: 'DELETE'
+      }).catch(err => console.warn('Failed to delete from backend:', err));
+    } catch (error) {
+      console.warn('Failed to delete from backend:', error);
     }
   };
 
@@ -373,6 +495,18 @@ function App() {
             <span>{connections.length} connections</span>
           </div>
           
+          <button 
+            onClick={() => setShowConnectionsPanel(!showConnectionsPanel)} 
+            className={`connections-toggle-btn ${showConnectionsPanel ? 'active' : ''}`}
+            title="Manage Connections"
+          >
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" stroke="currentColor" strokeWidth="2"/>
+              <line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" strokeWidth="2"/>
+              <line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" strokeWidth="2"/>
+            </svg>
+          </button>
+
           <button onClick={() => setShowConnectionModal(true)} className="add-btn">
             <svg viewBox="0 0 24 24" fill="none">
               <line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" strokeWidth="2"/>
@@ -688,6 +822,113 @@ function App() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Expandable Connections Panel */}
+      {showConnectionsPanel && (
+        <div className="expandable-connections-panel">
+          <div className="panel-header">
+            <div className="panel-title">
+              <svg className="panel-icon" viewBox="0 0 24 24" fill="none">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" stroke="currentColor" strokeWidth="2"/>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" stroke="currentColor" strokeWidth="2"/>
+              </svg>
+              <h4>SSH Connections ({connections.length})</h4>
+            </div>
+            <button 
+              onClick={() => setShowConnectionsPanel(false)}
+              className="close-panel-btn"
+              title="Close Panel"
+            >
+              <svg viewBox="0 0 24 24" fill="none">
+                <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" strokeWidth="2"/>
+                <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" strokeWidth="2"/>
+              </svg>
+            </button>
+          </div>
+          
+          {connections.length === 0 ? (
+            <div className="empty-connections">
+              <div className="empty-icon">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2" stroke="currentColor" strokeWidth="2"/>
+                  <line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" strokeWidth="2"/>
+                  <line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" strokeWidth="2"/>
+                </svg>
+              </div>
+              <p>No SSH connections saved</p>
+              <button 
+                onClick={() => {
+                  setShowConnectionModal(true);
+                  setShowConnectionsPanel(false);
+                }}
+                className="add-first-connection-btn"
+              >
+                <svg viewBox="0 0 24 24" fill="none">
+                  <line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" strokeWidth="2"/>
+                  <line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" strokeWidth="2"/>
+                </svg>
+                Add First Connection
+              </button>
+            </div>
+          ) : (
+            <div className="connections-list">
+              {connections.map((conn) => (
+                <div key={conn.id} className={`connection-item ${conn.active ? 'active' : 'inactive'}`}>
+                  <div className="connection-info">
+                    <div className="connection-header">
+                      <span className="connection-name">{conn.name}</span>
+                      <div className={`connection-status ${conn.active ? 'online' : 'offline'}`}>
+                        <div className="status-dot"></div>
+                        {conn.active ? 'Connected' : 'Disconnected'}
+                      </div>
+                    </div>
+                    <span className="connection-details">{conn.username}@{conn.host}:{conn.port}</span>
+                  </div>
+                  
+                  <div className="connection-actions">
+                    <button 
+                      onClick={() => testConnection(conn.id)}
+                      className="action-btn test-btn"
+                      title="Test Connection"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2"/>
+                        <polyline points="22,4 12,14.01 9,11.01" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                    </button>
+                    <button 
+                      onClick={() => setSelectedTarget(conn.id)}
+                      className={`action-btn select-btn ${selectedTarget === conn.id ? 'selected' : ''}`}
+                      title="Select as Target"
+                    >
+                      {selectedTarget === conn.id ? (
+                        <svg viewBox="0 0 24 24" fill="none">
+                          <circle cx="12" cy="12" r="10" fill="currentColor"/>
+                          <path d="M8 12l2 2 4-4" stroke="#ffffff" strokeWidth="2" fill="none"/>
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none">
+                          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2"/>
+                        </svg>
+                      )}
+                    </button>
+                    <button 
+                      onClick={() => deleteConnection(conn.id)}
+                      className="action-btn delete-btn"
+                      title="Delete Connection"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <polyline points="3,6 5,6 21,6" stroke="currentColor" strokeWidth="2"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

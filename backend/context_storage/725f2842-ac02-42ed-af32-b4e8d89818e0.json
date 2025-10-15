@@ -1,0 +1,43 @@
+{
+  "session_id": "725f2842-ac02-42ed-af32-b4e8d89818e0",
+  "created_at": "2025-10-15T14:49:04.465813",
+  "last_active": "2025-10-15T14:49:08.184260",
+  "target_system": "127.0.0.1_aparichit_1760519385293",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: 725f2842-ac02-42ed-af32-b4e8d89818e0\nTarget system: 127.0.0.1_aparichit_1760519385293\nSession started: 2025-10-15 14:49:04\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-15T14:49:04.465890",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "ls",
+      "timestamp": "2025-10-15T14:49:04.468900",
+      "metadata": {
+        "target_id": "127.0.0.1_aparichit_1760519385293"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: 127.0.0.1_aparichit_1760519385293",
+      "timestamp": "2025-10-15T14:49:04.470866",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "I encountered an error while trying to execute the `ls` command. It seems there's a connection issue with the target system, and I'm unable to list the directory contents at this time.",
+      "timestamp": "2025-10-15T14:49:08.184233",
+      "metadata": {
+        "target_id": "127.0.0.1_aparichit_1760519385293",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}
