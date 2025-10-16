@@ -1,0 +1,95 @@
+{
+  "session_id": "d1018690-5009-49bc-931c-01b22f5f621c",
+  "created_at": "2025-10-16T09:28:53.747608",
+  "last_active": "2025-10-16T09:29:11.270382",
+  "target_system": "aparichit@127.0.0.1:22",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: d1018690-5009-49bc-931c-01b22f5f621c\nTarget system: Not specified\nSession started: 2025-10-16 09:28:53\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-16T09:28:53.747693",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "What questions i've asked till now?",
+      "timestamp": "2025-10-16T09:28:53.750637",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-16T09:28:53.752467",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "You have asked \"What questions i've asked till now?\".",
+      "timestamp": "2025-10-16T09:28:55.586132",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "hello",
+      "timestamp": "2025-10-16T09:29:05.614302",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-16T09:29:05.616199",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "\ud83d\udc4b Hello! I'm **NixProbe**, your Linux security analysis assistant. I can help you analyze system security, scan for vulnerabilities, and provide security recommendations. How can I help you today?",
+      "timestamp": "2025-10-16T09:29:05.621338",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "which model u r?",
+      "timestamp": "2025-10-16T09:29:11.264294",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-16T09:29:11.266405",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "\ud83d\udc4b Hello! I'm **NixProbe**, your Linux security analysis assistant. I can help you analyze system security, scan for vulnerabilities, and provide security recommendations. How can I help you today?",
+      "timestamp": "2025-10-16T09:29:11.270370",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}

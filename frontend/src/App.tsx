@@ -47,6 +47,9 @@ interface SSHConnection {
   port: number;
   username: string;
   active: boolean;
+  lastTested?: string;
+  testResult?: 'success' | 'failed' | 'error';
+  connectedAs?: string;
 }
 
 interface NewConnection {
@@ -234,9 +237,25 @@ function App() {
     }
   };
 
+  const [testingConnections, setTestingConnections] = useState<Set<string>>(new Set());
+  const [notifications, setNotifications] = useState<Array<{id: string, message: string, type: 'success' | 'error' | 'info'}>>([]);
+
+  const addNotification = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    const id = Date.now().toString();
+    setNotifications(prev => [...prev, {id, message, type}]);
+    
+    // Auto-remove after 4 seconds
+    setTimeout(() => {
+      setNotifications(prev => prev.filter(n => n.id !== id));
+    }, 4000);
+  };
+
   const testConnection = async (connectionId: string) => {
     const connection = connections.find(c => c.id === connectionId);
     if (!connection) return;
+
+    // Add to testing set to show loading state
+    setTestingConnections(prev => new Set(prev).add(connectionId));
 
     try {
       const response = await fetch(`${API_BASE}/connections/${encodeURIComponent(connectionId)}/test`, {
@@ -244,37 +263,62 @@ function App() {
       });
       const result = await response.json();
       
+      // Update connection status
+      const updatedConnections = connections.map(c => 
+        c.id === connectionId ? { 
+          ...c, 
+          active: result.success,
+          lastTested: new Date().toISOString(),
+          testResult: (result.success ? 'success' : 'failed') as 'success' | 'failed' | 'error',
+          connectedAs: result.connected_as || connection.username
+        } : c
+      );
+      
+      setConnections(updatedConnections);
+      localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+      
+      // Show success/error message
       if (result.success) {
-        alert(`✅ Connection successful! Connected as: ${result.connected_as || connection.username}`);
-        
-        // Update connection status in local storage
-        const updatedConnections = connections.map(c => 
-          c.id === connectionId ? { ...c, active: true } : c
-        );
-        setConnections(updatedConnections);
-        localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+        addNotification(`✅ ${connection.name}: Connection successful!`, 'success');
       } else {
-        alert(`❌ Connection failed: ${result.error || 'Unknown error'}`);
-        
-        // Update connection status in local storage
-        const updatedConnections = connections.map(c => 
-          c.id === connectionId ? { ...c, active: false } : c
-        );
-        setConnections(updatedConnections);
-        localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+        addNotification(`❌ ${connection.name}: ${result.error || 'Connection failed'}`, 'error');
       }
     } catch (error) {
       console.error('Connection test failed:', error);
-      alert('❌ Connection test failed. Please check if the backend is running.');
+      addNotification(`❌ ${connection.name}: Network error. Check if backend is running.`, 'error');
+      
+      // Update connection status to show it failed
+      const updatedConnections = connections.map(c => 
+        c.id === connectionId ? { 
+          ...c, 
+          active: false,
+          lastTested: new Date().toISOString(),
+          testResult: 'error' as 'success' | 'failed' | 'error'
+        } : c
+      );
+      setConnections(updatedConnections);
+      localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+    } finally {
+      // Remove from testing set
+      setTestingConnections(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(connectionId);
+        return newSet;
+      });
     }
   };
 
   const deleteConnection = (connectionId: string) => {
-    if (!confirm('Are you sure you want to delete this connection?')) return;
+    const connection = connections.find(c => c.id === connectionId);
+    if (!connection) return;
+    
+    if (!confirm(`Are you sure you want to delete "${connection.name}" (${connection.username}@${connection.host})?\n\nThis action cannot be undone.`)) return;
     
     const updatedConnections = connections.filter(c => c.id !== connectionId);
     setConnections(updatedConnections);
     localStorage.setItem('nixprobe_connections', JSON.stringify(updatedConnections));
+    
+    addNotification(`🗑️ Deleted connection: ${connection.name}`, 'info');
     
     // Clear selection if deleted connection was selected
     if (selectedTarget === connectionId) {
@@ -290,6 +334,36 @@ function App() {
       console.warn('Failed to delete from backend:', error);
     }
   };
+
+  const testAllConnections = async () => {
+    if (connections.length === 0) {
+      addNotification('No connections to test', 'info');
+      return;
+    }
+    
+    addNotification(`🔄 Testing ${connections.length} connections...`, 'info');
+    
+    try {
+      const testPromises = connections.map(conn => testConnection(conn.id));
+      await Promise.all(testPromises);
+      
+      const successCount = connections.filter(c => c.active).length;
+      addNotification(`✅ Connection testing complete: ${successCount}/${connections.length} successful`, 'success');
+    } catch (error) {
+      addNotification('❌ Error during connection testing', 'error');
+    }
+  };
+
+  // Auto-test connections on load
+  useEffect(() => {
+    if (connections.length > 0 && healthStatus?.status === 'healthy') {
+      // Auto-test connections after a short delay
+      const timer = setTimeout(() => {
+        testAllConnections();
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [connections.length, healthStatus?.status]);
 
   const handleScenarioClick = (scenario: string) => {
     setInputValue(scenario);
@@ -492,7 +566,12 @@ function App() {
         <div className="header-right">
           <div className="status-compact">
             <div className={`status-dot ${healthStatus?.status === 'healthy' ? 'green' : 'red'}`}></div>
-            <span>{connections.length} connections</span>
+            <span>
+              {connections.length === 0 
+                ? 'No connections' 
+                : `${connections.filter(c => c.active).length}/${connections.length} online`
+              }
+            </span>
           </div>
           
           <button 
@@ -601,7 +680,28 @@ function App() {
                       </div>
                     </button>
                     
-                    <button className="scenario-btn comprehensive" onClick={() => handleScenarioClick("Run comprehensive security assessment covering all security areas")}>
+                    <button className="scenario-btn" onClick={() => handleScenarioClick("Analyze SSL/TLS certificates, cryptographic configurations, key security and certificate management")}>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      <div>
+                        <h5>🔐 Cryptographic Analysis</h5>
+                        <p>Certificates & encryption</p>
+                      </div>
+                    </button>
+                    
+                    <button className="scenario-btn" onClick={() => handleScenarioClick("Perform deep kernel security analysis including ASLR, kernel modules, memory protection and system hardening")}>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2"/>
+                        <path d="m12 1 2.09 6.26L22 9l-6.26 2.09L14 19l-2.09-6.26L4 11l6.26-2.09L12 1z" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      <div>
+                        <h5>🛡️ Kernel Hardening</h5>
+                        <p>Deep system security</p>
+                      </div>
+                    </button>
+                    
+                    <button className="scenario-btn comprehensive" onClick={() => handleScenarioClick("Run comprehensive security assessment covering all security areas including network, users, filesystem, processes, system hardening, cryptography and kernel security")}>
                       <svg viewBox="0 0 24 24" fill="none">
                         <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                         <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -609,7 +709,7 @@ function App() {
                       </svg>
                       <div>
                         <h5>🔥 Full Security Audit</h5>
-                        <p>Complete assessment</p>
+                        <p>Complete assessment (7 scenarios)</p>
                       </div>
                     </button>
                   </div>
@@ -620,6 +720,9 @@ function App() {
                       <span onClick={() => handleScenarioClick("Check open ports and firewall status")}>• Check open ports and firewall status</span>
                       <span onClick={() => handleScenarioClick("Show me current user accounts and sudo access")}>• Show me current user accounts and sudo access</span>
                       <span onClick={() => handleScenarioClick("Find world-writable files and SSH keys")}>• Find world-writable files and SSH keys</span>
+                      <span onClick={() => handleScenarioClick("Analyze SSL certificates and their expiration dates")}>• Analyze SSL certificates and their expiration dates</span>
+                      <span onClick={() => handleScenarioClick("Check kernel security features like ASLR and memory protection")}>• Check kernel security features like ASLR and memory protection</span>
+                      <span onClick={() => handleScenarioClick("Scan for weak cryptographic configurations")}>• Scan for weak cryptographic configurations</span>
                     </div>
                   </div>
                 </div>
@@ -874,34 +977,87 @@ function App() {
             </div>
           ) : (
             <div className="connections-list">
+              <div className="connections-header">
+                <button 
+                  onClick={testAllConnections}
+                  className="test-all-btn"
+                  disabled={testingConnections.size > 0}
+                  title="Test all connections"
+                >
+                  {testingConnections.size > 0 ? (
+                    <>
+                      <div className="loading-spinner small"></div>
+                      Testing...
+                    </>
+                  ) : (
+                    <>
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2"/>
+                        <polyline points="22,4 12,14.01 9,11.01" stroke="currentColor" strokeWidth="2"/>
+                      </svg>
+                      Test All ({connections.length})
+                    </>
+                  )}
+                </button>
+                <span className="connections-count">
+                  {connections.filter(c => c.active).length} / {connections.length} online
+                </span>
+              </div>
+              
               {connections.map((conn) => (
-                <div key={conn.id} className={`connection-item ${conn.active ? 'active' : 'inactive'}`}>
+                <div key={conn.id} className={`connection-item ${conn.active ? 'active' : 'inactive'} ${testingConnections.has(conn.id) ? 'testing' : ''}`}>
                   <div className="connection-info">
                     <div className="connection-header">
                       <span className="connection-name">{conn.name}</span>
                       <div className={`connection-status ${conn.active ? 'online' : 'offline'}`}>
-                        <div className="status-dot"></div>
-                        {conn.active ? 'Connected' : 'Disconnected'}
+                        {testingConnections.has(conn.id) ? (
+                          <>
+                            <div className="loading-spinner small"></div>
+                            Testing...
+                          </>
+                        ) : (
+                          <>
+                            <div className="status-dot"></div>
+                            {conn.active ? 'Connected' : 'Disconnected'}
+                          </>
+                        )}
                       </div>
                     </div>
-                    <span className="connection-details">{conn.username}@{conn.host}:{conn.port}</span>
+                    <div className="connection-details">
+                      <span className="connection-address">{conn.username}@{conn.host}:{conn.port}</span>
+                      {conn.lastTested && (
+                        <span className="last-tested">
+                          Last tested: {new Date(conn.lastTested).toLocaleTimeString()}
+                        </span>
+                      )}
+                      {conn.connectedAs && conn.connectedAs !== conn.username && (
+                        <span className="connected-as">Connected as: {conn.connectedAs}</span>
+                      )}
+                    </div>
                   </div>
                   
                   <div className="connection-actions">
                     <button 
                       onClick={() => testConnection(conn.id)}
-                      className="action-btn test-btn"
+                      className={`action-btn test-btn ${testingConnections.has(conn.id) ? 'testing' : ''}`}
                       title="Test Connection"
+                      disabled={testingConnections.has(conn.id)}
                     >
-                      <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2"/>
-                        <polyline points="22,4 12,14.01 9,11.01" stroke="currentColor" strokeWidth="2"/>
-                      </svg>
+                      {testingConnections.has(conn.id) ? (
+                        <div className="loading-spinner small"></div>
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none">
+                          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2"/>
+                          <polyline points="22,4 12,14.01 9,11.01" stroke="currentColor" strokeWidth="2"/>
+                        </svg>
+                      )}
+                      <span>Test</span>
                     </button>
+                    
                     <button 
                       onClick={() => setSelectedTarget(conn.id)}
                       className={`action-btn select-btn ${selectedTarget === conn.id ? 'selected' : ''}`}
-                      title="Select as Target"
+                      title={selectedTarget === conn.id ? "Currently Selected" : "Select as Target"}
                     >
                       {selectedTarget === conn.id ? (
                         <svg viewBox="0 0 24 24" fill="none">
@@ -913,22 +1069,44 @@ function App() {
                           <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2"/>
                         </svg>
                       )}
+                      <span>{selectedTarget === conn.id ? 'Active' : 'Select'}</span>
                     </button>
+                    
                     <button 
                       onClick={() => deleteConnection(conn.id)}
                       className="action-btn delete-btn"
-                      title="Delete Connection"
+                      title={`Delete "${conn.name}"`}
                     >
                       <svg viewBox="0 0 24 24" fill="none">
                         <polyline points="3,6 5,6 21,6" stroke="currentColor" strokeWidth="2"/>
                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2"/>
                       </svg>
+                      <span>Delete</span>
                     </button>
                   </div>
                 </div>
               ))}
             </div>
           )}
+        </div>
+      )}
+      {/* Notifications */}
+      {notifications.length > 0 && (
+        <div className="notifications">
+          {notifications.map((notification) => (
+            <div key={notification.id} className={`notification ${notification.type}`}>
+              <span>{notification.message}</span>
+              <button 
+                onClick={() => setNotifications(prev => prev.filter(n => n.id !== notification.id))}
+                className="notification-close"
+              >
+                <svg viewBox="0 0 24 24" fill="none">
+                  <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" strokeWidth="2"/>
+                  <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" strokeWidth="2"/>
+                </svg>
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>

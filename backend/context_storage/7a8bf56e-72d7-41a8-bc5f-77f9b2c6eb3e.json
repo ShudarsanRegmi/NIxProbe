@@ -1,0 +1,69 @@
+{
+  "session_id": "7a8bf56e-72d7-41a8-bc5f-77f9b2c6eb3e",
+  "created_at": "2025-10-16T09:04:49.457181",
+  "last_active": "2025-10-16T09:05:27.762052",
+  "target_system": "127.0.0.0_aparichit_1760585670313",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: 7a8bf56e-72d7-41a8-bc5f-77f9b2c6eb3e\nTarget system: 127.0.0.0_aparichit_1760585670313\nSession started: 2025-10-16 09:04:49\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-16T09:04:49.457253",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "ls",
+      "timestamp": "2025-10-16T09:04:49.459863",
+      "metadata": {
+        "target_id": "127.0.0.0_aparichit_1760585670313"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: 127.0.0.0_aparichit_1760585670313",
+      "timestamp": "2025-10-16T09:04:49.461362",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "I encountered an error while trying to execute the `ls` command. It seems there's no connection available to the target system. Could you please check the system's connectivity or provide alternative instructions?",
+      "timestamp": "2025-10-16T09:04:52.694515",
+      "metadata": {
+        "target_id": "127.0.0.0_aparichit_1760585670313",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    },
+    {
+      "role": "user",
+      "content": "ls",
+      "timestamp": "2025-10-16T09:05:25.363950",
+      "metadata": {
+        "target_id": "127.0.0.0_aparichit_1760585670313"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: 127.0.0.0_aparichit_1760585670313",
+      "timestamp": "2025-10-16T09:05:25.365690",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "I'm still unable to connect to the target system to execute the `ls` command. The error message \"No connection available\" persists. Please ensure the system is accessible.",
+      "timestamp": "2025-10-16T09:05:27.762044",
+      "metadata": {
+        "target_id": "127.0.0.0_aparichit_1760585670313",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}

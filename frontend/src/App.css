@@ -1929,3 +1929,285 @@ svg {
   width: 16px;
   height: 16px;
 }
+
+/* Enhanced Connections Panel Styles */
+.connections-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  background: #0d1117;
+  border-bottom: 1px solid #30363d;
+}
+
+.test-all-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #238636;
+  border: 1px solid #238636;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.test-all-btn:hover:not(:disabled) {
+  background: #2ea043;
+  border-color: #2ea043;
+}
+
+.test-all-btn:disabled {
+  background: #30363d;
+  border-color: #30363d;
+  color: #7d8590;
+  cursor: not-allowed;
+}
+
+.test-all-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.connections-count {
+  font-size: 0.875rem;
+  color: #7d8590;
+  font-weight: 500;
+}
+
+.expandable-connections-panel .connection-item.testing {
+  background: rgba(88, 166, 255, 0.05);
+  border-color: #58a6ff;
+}
+
+.expandable-connections-panel .connection-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.connection-address {
+  font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+  font-size: 0.75rem;
+  color: #c9d1d9;
+}
+
+.last-tested {
+  font-size: 0.7rem;
+  color: #7d8590;
+}
+
+.connected-as {
+  font-size: 0.7rem;
+  color: #58a6ff;
+}
+
+.expandable-connections-panel .action-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  color: #c9d1d9;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  min-width: 70px;
+  justify-content: center;
+}
+
+.expandable-connections-panel .action-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.expandable-connections-panel .action-btn:hover {
+  background: #21262d;
+  border-color: #58a6ff;
+  color: #58a6ff;
+}
+
+.expandable-connections-panel .test-btn {
+  color: #3fb950;
+  border-color: #238636;
+}
+
+.expandable-connections-panel .test-btn:hover {
+  background: rgba(35, 134, 54, 0.1);
+  border-color: #3fb950;
+  color: #3fb950;
+}
+
+.expandable-connections-panel .test-btn.testing {
+  background: rgba(88, 166, 255, 0.1);
+  border-color: #58a6ff;
+  color: #58a6ff;
+  cursor: not-allowed;
+}
+
+.expandable-connections-panel .select-btn.selected {
+  background: #f79000;
+  border-color: #f79000;
+  color: #ffffff;
+}
+
+.expandable-connections-panel .select-btn.selected:hover {
+  background: #f79000;
+  border-color: #f79000;
+  color: #ffffff;
+}
+
+.expandable-connections-panel .delete-btn {
+  color: #f85149;
+  border-color: #f85149;
+}
+
+.expandable-connections-panel .delete-btn:hover {
+  background: rgba(248, 81, 73, 0.1);
+  border-color: #f85149;
+  color: #f85149;
+}
+
+.expandable-connections-panel .connection-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: 1rem;
+  flex-shrink: 0;
+}
+
+/* Responsive improvements */
+@media (max-width: 768px) {
+  .expandable-connections-panel .connection-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+  
+  .expandable-connections-panel .connection-actions {
+    margin-left: 0;
+    justify-content: space-between;
+  }
+  
+  .expandable-connections-panel .action-btn {
+    flex: 1;
+  }
+  
+  .connections-header {
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+}
+
+/* Connection status indicators */
+.expandable-connections-panel .connection-status.online .status-dot {
+  background: #3fb950;
+  box-shadow: 0 0 0 2px rgba(63, 185, 80, 0.3);
+}
+
+.expandable-connections-panel .connection-status.offline .status-dot {
+  background: #f85149;
+  box-shadow: 0 0 0 2px rgba(248, 81, 73, 0.3);
+}
+
+/* Loading animation for testing */
+@keyframes pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+.expandable-connections-panel .connection-item.testing {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* Notification System */
+.notifications {
+  position: fixed;
+  top: 80px;
+  right: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 400px;
+}
+
+.notification {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  animation: slideInRight 0.3s ease-out;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.notification.success {
+  background: #238636;
+  border: 1px solid #2ea043;
+  color: white;
+}
+
+.notification.error {
+  background: #da3633;
+  border: 1px solid #f85149;
+  color: white;
+}
+
+.notification.info {
+  background: #1f6feb;
+  border: 1px solid #58a6ff;
+  color: white;
+}
+
+.notification-close {
+  background: transparent;
+  border: none;
+  color: currentColor;
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.notification-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.notification-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 768px) {
+  .notifications {
+    top: 70px;
+    right: 10px;
+    left: 10px;
+    max-width: none;
+  }
+}

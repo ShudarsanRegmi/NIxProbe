@@ -1,0 +1,33 @@
+{
+  "session_id": "e7a4403e-7b04-4d75-8278-b625ecf9b4b6",
+  "created_at": "2025-10-15T15:08:19.067471",
+  "last_active": "2025-10-15T15:08:19.070428",
+  "target_system": "aparichit@127.0.0.1:22",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: e7a4403e-7b04-4d75-8278-b625ecf9b4b6\nTarget system: aparichit@127.0.0.1:22\nSession started: 2025-10-15 15:08:19\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-15T15:08:19.067534",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Perform deep kernel security analysis including ASLR, kernel modules, memory protection and system hardening",
+      "timestamp": "2025-10-15T15:08:19.069405",
+      "metadata": {
+        "target_id": "aparichit@127.0.0.1:22"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: aparichit@127.0.0.1:22",
+      "timestamp": "2025-10-15T15:08:19.070413",
+      "metadata": {
+        "type": "target_change"
+      }
+    }
+  ],
+  "context_summary": null
+}

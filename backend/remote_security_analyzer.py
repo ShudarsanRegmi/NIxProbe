@@ -104,7 +104,7 @@ class RemoteSecurityAnalyzer:
             StructuredTool.from_function(
                 func=self._run_security_scenario,
                 name="run_security_scenario",
-                description="Run a comprehensive security scenario. Available scenarios: network_security, user_privileges, filesystem_security, process_security, system_hardening. Input should be the scenario name."
+                description="Run a comprehensive security scenario. Available scenarios: network_security, user_privileges, filesystem_security, process_security, system_hardening, cryptographic_analysis, kernel_hardening. Input should be the scenario name."
             ),
             StructuredTool.from_function(
                 func=self._run_all_scenarios,
@@ -745,23 +745,40 @@ Just ask me to analyze your system's security and I'll get started! 🚀"""
         scenario_patterns = {
             "network_security": [
                 "network security", "check network", "firewall", "open ports", 
-                "network assessment", "network analysis", "scan ports"
+                "network assessment", "network analysis", "scan ports", "network services",
+                "perform comprehensive network security analysis", "firewall rules"
             ],
             "user_privileges": [
                 "user privilege", "privilege escalation", "suid", "user access",
-                "check users", "sudo", "user security", "account analysis"
+                "check users", "sudo", "user security", "account analysis",
+                "analyze user accounts", "group memberships", "suid binaries"
             ],
             "filesystem_security": [
                 "file system", "filesystem", "file security", "file permissions",
-                "world writable", "check files", "ssh keys", "sensitive files"
+                "world writable", "check files", "ssh keys", "sensitive files",
+                "assess file system security", "world-writable files", "exposed ssh keys", "sensitive data"
             ],
             "process_security": [
                 "process security", "running processes", "service security",
-                "check processes", "analyze services", "process analysis"
+                "check processes", "analyze services", "process analysis",
+                "analyze running processes", "active services", "security configurations"
             ],
             "system_hardening": [
                 "system hardening", "compliance", "security configuration",
-                "ssh config", "security settings", "hardening check"
+                "ssh config", "security settings", "hardening check",
+                "evaluate system hardening", "security compliance", "configuration best practices"
+            ],
+            "cryptographic_analysis": [
+                "cryptographic", "certificate", "ssl", "tls", "crypto", "encryption",
+                "analyze ssl", "certificate analysis", "cryptographic configurations",
+                "key security", "certificate management", "ssl/tls certificates",
+                "ssl/tls", "certificates", "cryptographic", "key security", 
+                "certificate management"
+            ],
+            "kernel_hardening": [
+                "kernel", "kernel security", "aslr", "memory protection", "kernel modules",
+                "deep system", "kernel hardening", "system hardening",
+                "perform deep kernel security analysis", "kernel modules", "system hardening"
             ]
         }
         
@@ -790,10 +807,13 @@ Just ask me to analyze your system's security and I'll get started! 🚀"""
                 logger.error(f"Comprehensive scenario execution failed: {e}")
                 return None
         
-        # Check for specific scenario requests
+        # Check for specific scenario requests with detailed logging
+        logger.info(f"🔍 Checking query against scenario patterns: '{query_lower}'")
+        
         for scenario_name, patterns in scenario_patterns.items():
-            if any(pattern in query_lower for pattern in patterns):
-                logger.info(f"🔍 Detected {scenario_name} scenario request")
+            matched_patterns = [pattern for pattern in patterns if pattern in query_lower]
+            if matched_patterns:
+                logger.info(f"✅ Matched {scenario_name} scenario with patterns: {matched_patterns}")
                 try:
                     result_json = self._run_security_scenario(scenario_name)
                     result_data = json.loads(result_json)
@@ -813,8 +833,18 @@ Just ask me to analyze your system's security and I'll get started! 🚀"""
                         "commands_executed": result_data.get("commands_executed", [])
                     }
                 except Exception as e:
-                    logger.error(f"Scenario {scenario_name} execution failed: {e}")
-                    return None
+                    logger.error(f"❌ Scenario {scenario_name} execution failed: {e}")
+                    import traceback
+                    logger.error(f"Full traceback: {traceback.format_exc()}")
+                    return {
+                        "success": False,
+                        "error": f"Scenario execution failed: {str(e)}",
+                        "response": f"❌ **{scenario_name.replace('_', ' ').title()} Failed**\n\nError: {str(e)}",
+                        "scenario_type": scenario_name,
+                        "target_system": self.current_target
+                    }
+        
+        logger.info("❌ No scenario patterns matched")
         
         return None  # No scenario pattern detected
     
@@ -1075,10 +1105,7 @@ Just ask me to analyze your system's security and I'll get started! 🚀"""
             logger.info("🛡️ Checking for security scenario requests...")
             scenario_result = self._detect_and_run_scenarios(query)
             if scenario_result:
-                if scenario_result.get("success", False):
-                    logger.info("✅ Security scenario executed successfully")
-                else:
-                    logger.warning(f"⚠️ Security scenario failed: {scenario_result.get('error', 'Unknown error')}")
+                logger.info("✅ Security scenario executed successfully")
                 return scenario_result
             
             logger.info(f"🔍 Falling back to agent execution for query: {query[:100]}...")

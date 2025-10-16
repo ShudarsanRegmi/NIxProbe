@@ -930,6 +930,398 @@ class SecurityScenarios:
             "mandatory_access_control": mandatory_access_control
         }
 
+    # Scenario 6: Cryptographic & Certificate Analysis
+    def cryptographic_certificate_analysis(self, connection_id: str) -> ScenarioResult:
+        """Analyze SSL/TLS certificates, crypto configurations, and key security"""
+        scenario_name = "Cryptographic & Certificate Analysis"
+        start_time = time.time()
+        
+        logger.info(f"🔐 Starting {scenario_name} on {connection_id}")
+        
+        commands = {
+            "ssl_certificates": "find / -name '*.pem' -o -name '*.crt' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' 2>/dev/null | head -30",
+            "openssl_version": "openssl version -a",
+            "ssl_configs": "find /etc -name '*ssl*' -o -name '*tls*' 2>/dev/null | head -15",
+            "nginx_ssl": "grep -r 'ssl_' /etc/nginx/ 2>/dev/null | head -10 || echo 'Nginx SSL config not found'",
+            "apache_ssl": "grep -r 'SSL\\|TLS' /etc/apache2/ /etc/httpd/ 2>/dev/null | head -10 || echo 'Apache SSL config not found'",
+            "cert_permissions": "find /etc/ssl /etc/pki -type f \\( -name '*.pem' -o -name '*.crt' -o -name '*.key' \\) -exec ls -la {} \\; 2>/dev/null | head -20",
+            "ca_certificates": "ls -la /etc/ssl/certs/ /etc/ca-certificates/ 2>/dev/null | head -15",
+            "certbot_certs": "certbot certificates 2>/dev/null || echo 'Certbot not installed or no certificates'",
+            "openssl_ciphers": "openssl ciphers -v 'HIGH:!aNULL:!eNULL:!EXPORT:!DES:!RC4:!MD5:!PSK:!SRP:!CAMELLIA' | head -10",
+            "ssh_host_keys": "ls -la /etc/ssh/ssh_host_* 2>/dev/null",
+            "crypto_policies": "update-crypto-policies --show 2>/dev/null || echo 'Crypto policies not available'",
+            "gpg_keys": "gpg --list-keys 2>/dev/null | head -20 || echo 'GPG not configured'",
+            "expired_certs": "find /etc/ssl /etc/pki -name '*.crt' -exec openssl x509 -in {} -noout -checkend 86400 -subject 2>/dev/null \\; | head -10",
+            "weak_dhparams": "find /etc -name 'dhparam*' -exec openssl dhparam -in {} -text -noout 2>/dev/null \\; | grep 'DH Parameters' | head -5"
+        }
+        
+        try:
+            results = self.execute_commands_parallel(connection_id, commands, timeout=120)
+            analysis = self._analyze_cryptographic_security(results)
+            
+            execution_time = time.time() - start_time
+            
+            return ScenarioResult(
+                scenario_name=scenario_name,
+                success=True,
+                commands_executed=list(results.values()),
+                analysis=analysis,
+                risk_level=analysis.get("risk_level", "MEDIUM"),
+                findings=analysis.get("findings", []),
+                recommendations=analysis.get("recommendations", []),
+                execution_time=execution_time
+            )
+            
+        except Exception as e:
+            execution_time = time.time() - start_time
+            logger.error(f"Cryptographic certificate analysis failed: {e}")
+            return ScenarioResult(
+                scenario_name=scenario_name,
+                success=False,
+                commands_executed=[],
+                analysis={},
+                risk_level="UNKNOWN",
+                findings=[],
+                recommendations=[],
+                execution_time=execution_time,
+                error=str(e)
+            )
+
+    def _analyze_cryptographic_security(self, results: Dict[str, CommandResult]) -> Dict[str, Any]:
+        """Analyze cryptographic and certificate security"""
+        findings = []
+        recommendations = []
+        risk_factors = []
+        
+        # Analyze SSL/TLS certificates
+        if results["ssl_certificates"].success:
+            cert_files = [line.strip() for line in results["ssl_certificates"].stdout.split('\n') if line.strip()]
+            
+            # Check for certificates in insecure locations
+            insecure_locations = ['/tmp/', '/var/tmp/', '/home/']
+            for cert in cert_files:
+                for location in insecure_locations:
+                    if location in cert:
+                        findings.append({
+                            "category": "Certificate Security",
+                            "severity": "HIGH",
+                            "finding": f"Certificate found in insecure location: {cert}",
+                            "details": {"certificate": cert},
+                            "remediation": "Move certificates to secure directories with proper permissions"
+                        })
+                        risk_factors.append("insecure_cert_location")
+        
+        # Check certificate permissions
+        if results["cert_permissions"].success:
+            perm_lines = results["cert_permissions"].stdout.split('\n')
+            for line in perm_lines:
+                if line.strip() and ('.key' in line or 'private' in line.lower()):
+                    # Check if private keys are world-readable
+                    if line.startswith('-rw-r--r--') or line.startswith('-rw-rw-r--'):
+                        findings.append({
+                            "category": "Certificate Security", 
+                            "severity": "CRITICAL",
+                            "finding": f"Private key with insecure permissions: {line}",
+                            "details": {"permissions": line},
+                            "remediation": "Set private key permissions to 600 or 640"
+                        })
+                        risk_factors.append("insecure_key_perms")
+        
+        # Check OpenSSL version
+        if results["openssl_version"].success:
+            openssl_output = results["openssl_version"].stdout
+            if "OpenSSL" in openssl_output:
+                # Check for known vulnerable versions
+                if any(version in openssl_output for version in ['1.0.1', '1.0.2', '1.1.0']):
+                    findings.append({
+                        "category": "Cryptographic Software",
+                        "severity": "HIGH",
+                        "finding": "Outdated OpenSSL version detected",
+                        "details": {"version_info": openssl_output},
+                        "remediation": "Update OpenSSL to the latest stable version"
+                    })
+                    risk_factors.append("outdated_openssl")
+        
+        # Check for expired certificates
+        if results["expired_certs"].success:
+            expired_output = results["expired_certs"].stdout
+            if "will expire" in expired_output or "has expired" in expired_output:
+                findings.append({
+                    "category": "Certificate Management",
+                    "severity": "HIGH",
+                    "finding": "Expired or soon-to-expire certificates detected",
+                    "details": {"cert_status": expired_output},
+                    "remediation": "Renew expired certificates and implement automated renewal"
+                })
+                risk_factors.append("expired_certs")
+        
+        # Check SSH host key algorithms
+        if results["ssh_host_keys"].success:
+            ssh_keys = results["ssh_host_keys"].stdout
+            if 'ssh_host_dsa_key' in ssh_keys:
+                findings.append({
+                    "category": "SSH Cryptography",
+                    "severity": "MEDIUM",
+                    "finding": "Weak DSA SSH host key detected",
+                    "details": {"key_info": ssh_keys},
+                    "remediation": "Remove DSA keys and use RSA (2048+ bits) or Ed25519 keys"
+                })
+                risk_factors.append("weak_ssh_keys")
+        
+        # Check weak DH parameters
+        if results["weak_dhparams"].success:
+            dh_output = results["weak_dhparams"].stdout
+            if "1024" in dh_output:
+                findings.append({
+                    "category": "Cryptographic Parameters",
+                    "severity": "HIGH", 
+                    "finding": "Weak Diffie-Hellman parameters (1024 bit) detected",
+                    "details": {"dh_info": dh_output},
+                    "remediation": "Generate stronger DH parameters (2048+ bits)"
+                })
+                risk_factors.append("weak_dh_params")
+        
+        recommendations.extend([
+            "Regularly audit and rotate certificates",
+            "Use strong cryptographic algorithms (AES-256, RSA 2048+, Ed25519)",
+            "Implement automated certificate renewal",
+            "Secure private key storage with proper permissions",
+            "Monitor certificate expiration dates",
+            "Disable weak ciphers and protocols (SSLv3, TLS 1.0/1.1)",
+            "Use certificate pinning where applicable"
+        ])
+        
+        # Determine risk level
+        if "insecure_key_perms" in risk_factors:
+            risk_level = "CRITICAL"
+        elif len(risk_factors) >= 2:
+            risk_level = "HIGH"
+        elif len(risk_factors) >= 1:
+            risk_level = "MEDIUM"
+        else:
+            risk_level = "LOW"
+        
+        return {
+            "risk_level": risk_level,
+            "findings": findings,
+            "recommendations": recommendations,
+            "summary": f"Cryptographic analysis found {len(findings)} issues with {len(risk_factors)} risk factors",
+            "certificates_found": len(cert_files) if 'cert_files' in locals() else 0
+        }
+
+    # Scenario 7: Kernel & System Hardening Check  
+    def kernel_system_hardening_check(self, connection_id: str) -> ScenarioResult:
+        """Deep system-level security analysis including kernel hardening"""
+        scenario_name = "Kernel & System Hardening Check"
+        start_time = time.time()
+        
+        logger.info(f"🛡️ Starting {scenario_name} on {connection_id}")
+        
+        commands = {
+            "kernel_version": "uname -r && cat /proc/version",
+            "kernel_cmdline": "cat /proc/cmdline",
+            "kernel_security": "sysctl kernel.dmesg_restrict kernel.kptr_restrict kernel.randomize_va_space kernel.yama.ptrace_scope 2>/dev/null",
+            "network_security": "sysctl net.ipv4.conf.all.log_martians net.ipv4.conf.all.send_redirects net.ipv4.conf.all.accept_redirects net.ipv4.icmp_echo_ignore_broadcasts 2>/dev/null",
+            "loaded_modules": "lsmod | head -30",
+            "module_signing": "cat /proc/sys/kernel/modules_disabled /sys/module/module/parameters/sig_enforce 2>/dev/null || echo 'Module parameters not available'",
+            "security_modules": "dmesg | grep -i 'security\\|selinux\\|apparmor\\|grsecurity' | tail -15",
+            "aslr_status": "cat /proc/sys/kernel/randomize_va_space",
+            "stack_protection": "cat /proc/sys/kernel/exec-shield 2>/dev/null || echo 'exec-shield not available'",
+            "coredump_config": "sysctl kernel.core_pattern fs.suid_dumpable 2>/dev/null",
+            "memory_protection": "dmesg | grep -i 'nx\\|xd\\|smep\\|smap\\|pae' | head -10",
+            "vulnerable_modules": "lsmod | grep -E '(bluetooth|usb_storage|dccp|sctp|rds|tipc)' || echo 'No commonly vulnerable modules loaded'",
+            "kernel_exploits": "dmesg | grep -i 'oops\\|panic\\|bug\\|segfault' | tail -10",
+            "security_mitigations": "grep -r 'mitigations' /proc/cmdline /sys/ 2>/dev/null | head -10 || echo 'Mitigation info not available'",
+            "syscall_auditing": "auditctl -l 2>/dev/null | head -10 || echo 'Audit rules not available'",
+            "seccomp_status": "grep -r seccomp /proc/*/status 2>/dev/null | head -10 || echo 'Seccomp info not available'",
+            "cgroup_security": "mount | grep cgroup",
+            "namespace_usage": "lsns 2>/dev/null | head -15 || echo 'Namespace info not available'"
+        }
+        
+        try:
+            results = self.execute_commands_parallel(connection_id, commands, timeout=90)
+            analysis = self._analyze_kernel_hardening(results)
+            
+            execution_time = time.time() - start_time
+            
+            return ScenarioResult(
+                scenario_name=scenario_name,
+                success=True,
+                commands_executed=list(results.values()),
+                analysis=analysis,
+                risk_level=analysis.get("risk_level", "MEDIUM"),
+                findings=analysis.get("findings", []),
+                recommendations=analysis.get("recommendations", []),
+                execution_time=execution_time
+            )
+            
+        except Exception as e:
+            execution_time = time.time() - start_time
+            logger.error(f"Kernel system hardening check failed: {e}")
+            return ScenarioResult(
+                scenario_name=scenario_name,
+                success=False,
+                commands_executed=[],
+                analysis={},
+                risk_level="UNKNOWN",
+                findings=[],
+                recommendations=[],
+                execution_time=execution_time,
+                error=str(e)
+            )
+
+    def _analyze_kernel_hardening(self, results: Dict[str, CommandResult]) -> Dict[str, Any]:
+        """Analyze kernel and system hardening"""
+        findings = []
+        recommendations = []
+        risk_factors = []
+        
+        # Check ASLR (Address Space Layout Randomization)
+        if results["aslr_status"].success:
+            aslr_value = results["aslr_status"].stdout.strip()
+            if aslr_value != "2":
+                findings.append({
+                    "category": "Memory Protection",
+                    "severity": "HIGH" if aslr_value == "0" else "MEDIUM",
+                    "finding": f"ASLR not fully enabled (value: {aslr_value})",
+                    "details": {"aslr_value": aslr_value, "expected": "2"},
+                    "remediation": "Enable full ASLR: echo 2 > /proc/sys/kernel/randomize_va_space"
+                })
+                risk_factors.append("weak_aslr")
+        
+        # Check kernel pointer restrictions
+        if results["kernel_security"].success:
+            security_output = results["kernel_security"].stdout
+            
+            # Check dmesg restriction
+            if "kernel.dmesg_restrict = 0" in security_output:
+                findings.append({
+                    "category": "Information Disclosure",
+                    "severity": "MEDIUM",
+                    "finding": "Kernel dmesg accessible to unprivileged users",
+                    "details": {"current_value": "0", "recommended": "1"},
+                    "remediation": "Set kernel.dmesg_restrict = 1 in /etc/sysctl.conf"
+                })
+                risk_factors.append("dmesg_unrestricted")
+            
+            # Check kernel pointer restriction
+            if "kernel.kptr_restrict = 0" in security_output:
+                findings.append({
+                    "category": "Information Disclosure",
+                    "severity": "MEDIUM",
+                    "finding": "Kernel pointers exposed to unprivileged users",
+                    "details": {"current_value": "0", "recommended": "1 or 2"},
+                    "remediation": "Set kernel.kptr_restrict = 1 in /etc/sysctl.conf"
+                })
+                risk_factors.append("kptr_unrestricted")
+        
+        # Check for vulnerable kernel modules
+        if results["vulnerable_modules"].success:
+            vulnerable_output = results["vulnerable_modules"].stdout
+            if "No commonly vulnerable modules loaded" not in vulnerable_output:
+                vulnerable_modules = [line.strip() for line in vulnerable_output.split('\n') if line.strip()]
+                if vulnerable_modules:
+                    findings.append({
+                        "category": "Kernel Modules",
+                        "severity": "MEDIUM",
+                        "finding": f"Potentially vulnerable kernel modules loaded: {len(vulnerable_modules)}",
+                        "details": {"modules": vulnerable_modules},
+                        "remediation": "Review and disable unnecessary kernel modules, blacklist unused ones"
+                    })
+                    risk_factors.append("vulnerable_modules")
+        
+        # Check module signing enforcement
+        if results["module_signing"].success:
+            module_output = results["module_signing"].stdout
+            if "0" in module_output:  # modules_disabled = 0 means modules can still be loaded
+                findings.append({
+                    "category": "Kernel Modules",
+                    "severity": "MEDIUM",
+                    "finding": "Kernel module loading not disabled",
+                    "details": {"modules_disabled": "0"},
+                    "remediation": "Consider disabling module loading after boot for production systems"
+                })
+        
+        # Check network security settings
+        if results["network_security"].success:
+            net_output = results["network_security"].stdout
+            
+            # Check for martian packet logging
+            if "net.ipv4.conf.all.log_martians = 0" in net_output:
+                findings.append({
+                    "category": "Network Hardening",
+                    "severity": "LOW",
+                    "finding": "Martian packet logging disabled",
+                    "details": {"current_value": "0", "recommended": "1"},
+                    "remediation": "Enable martian packet logging for network security monitoring"
+                })
+            
+            # Check ICMP redirect settings
+            if "net.ipv4.conf.all.accept_redirects = 1" in net_output:
+                findings.append({
+                    "category": "Network Hardening",
+                    "severity": "MEDIUM",
+                    "finding": "ICMP redirects accepted",
+                    "details": {"current_value": "1", "recommended": "0"},
+                    "remediation": "Disable ICMP redirects: net.ipv4.conf.all.accept_redirects = 0"
+                })
+                risk_factors.append("icmp_redirects")
+        
+        # Check for kernel exploits/crashes
+        if results["kernel_exploits"].success:
+            exploit_output = results["kernel_exploits"].stdout
+            if exploit_output.strip() and "no matches" not in exploit_output.lower():
+                findings.append({
+                    "category": "Kernel Stability",
+                    "severity": "HIGH",
+                    "finding": "Kernel errors/crashes detected in dmesg",
+                    "details": {"errors": exploit_output},
+                    "remediation": "Investigate kernel errors and consider updating kernel or drivers"
+                })
+                risk_factors.append("kernel_errors")
+        
+        # Check core dump configuration
+        if results["coredump_config"].success:
+            coredump_output = results["coredump_config"].stdout
+            if "fs.suid_dumpable = 1" in coredump_output or "fs.suid_dumpable = 2" in coredump_output:
+                findings.append({
+                    "category": "Memory Protection",
+                    "severity": "MEDIUM",
+                    "finding": "SUID processes can generate core dumps",
+                    "details": {"current_value": coredump_output},
+                    "remediation": "Set fs.suid_dumpable = 0 to prevent SUID core dumps"
+                })
+                risk_factors.append("suid_coredumps")
+        
+        recommendations.extend([
+            "Enable all available kernel security features (ASLR, SMEP, SMAP)",
+            "Restrict kernel information disclosure to unprivileged users",
+            "Regularly update kernel to latest stable version",
+            "Disable unnecessary kernel modules and networking protocols",
+            "Implement kernel module signing and verification", 
+            "Configure secure sysctl parameters",
+            "Monitor kernel logs for errors and security events",
+            "Use security-focused kernel variants when possible"
+        ])
+        
+        # Determine risk level
+        if len(risk_factors) >= 3:
+            risk_level = "HIGH"
+        elif len(risk_factors) >= 2:
+            risk_level = "MEDIUM"
+        elif len(risk_factors) >= 1:
+            risk_level = "LOW"
+        else:
+            risk_level = "LOW"
+        
+        return {
+            "risk_level": risk_level,
+            "findings": findings,
+            "recommendations": recommendations,
+            "summary": f"Kernel hardening check found {len(findings)} issues with {len(risk_factors)} risk factors",
+            "hardening_score": max(0, 100 - (len(risk_factors) * 15))  # Simple scoring
+        }
+
     def run_scenario(self, scenario_name: str, connection_id: str) -> ScenarioResult:
         """Run a specific security scenario"""
         scenario_map = {
@@ -937,7 +1329,9 @@ class SecurityScenarios:
             "user_privileges": self.user_privilege_analysis,
             "filesystem_security": self.filesystem_security_check,
             "process_security": self.process_service_analysis,
-            "system_hardening": self.system_hardening_check
+            "system_hardening": self.system_hardening_check,
+            "cryptographic_analysis": self.cryptographic_certificate_analysis,
+            "kernel_hardening": self.kernel_system_hardening_check
         }
         
         if scenario_name not in scenario_map:
@@ -962,7 +1356,9 @@ class SecurityScenarios:
             "user_privileges", 
             "filesystem_security", 
             "process_security", 
-            "system_hardening"
+            "system_hardening",
+            "cryptographic_analysis",
+            "kernel_hardening"
         ]
         results = []
         

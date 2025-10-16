@@ -1,0 +1,43 @@
+{
+  "session_id": "697513e9-b9e2-4442-88d0-a383049ff4fb",
+  "created_at": "2025-10-15T15:00:46.816805",
+  "last_active": "2025-10-15T15:00:46.826479",
+  "target_system": "127.0.0.1_aparichit_1760519385293",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: 697513e9-b9e2-4442-88d0-a383049ff4fb\nTarget system: 127.0.0.1_aparichit_1760519385293\nSession started: 2025-10-15 15:00:46\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-15T15:00:46.816907",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Analyze SSL/TLS certificates, cryptographic configurations, key security and certificate management",
+      "timestamp": "2025-10-15T15:00:46.820539",
+      "metadata": {
+        "target_id": "127.0.0.1_aparichit_1760519385293"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: 127.0.0.1_aparichit_1760519385293",
+      "timestamp": "2025-10-15T15:00:46.822304",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "\ud83d\udc4b Hello! I'm **NixProbe**, your Linux security analysis assistant. I can help you analyze system security, scan for vulnerabilities, and provide security recommendations. How can I help you today?",
+      "timestamp": "2025-10-15T15:00:46.826466",
+      "metadata": {
+        "target_id": "127.0.0.1_aparichit_1760519385293",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}
