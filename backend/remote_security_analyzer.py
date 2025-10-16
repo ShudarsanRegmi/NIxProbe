@@ -1059,10 +1059,143 @@ Just ask me to analyze your system's security and I'll get started! 🚀"""
         
         return info_section
 
+    def _execute_with_agent(self, query: str, conversation_context: str = "") -> Dict[str, Any]:
+        """Execute query directly with the LLM agent, bypassing all pattern matching"""
+        try:
+            logger.info(f"🤖 Executing directly with agent: {query[:100]}...")
+            
+            # Create tool names list for the agent
+            tool_names = [tool.name for tool in self.tools]
+            
+            # Prepare input with conversation context
+            input_data = {
+                "input": query,
+                "tool_names": ", ".join(tool_names)
+            }
+            
+            # Add conversation context if available
+            if conversation_context:
+                enhanced_query = f"""Conversation Context:
+{conversation_context}
+
+Current Query: {query}
+
+Please consider the conversation history above when responding. If the user is referencing previous commands or findings, use that context to provide a more relevant and informed response."""
+                input_data["input"] = enhanced_query
+                logger.info(f"🧠 Using conversation context (length: {len(conversation_context)} chars)")
+            
+            # Execute with tracing context and rate limit handling
+            logger.info("🤖 Starting agent execution...")
+            agent_start_time = time.time()
+            
+            try:
+                if self.tracing_enabled:
+                    result = self.agent.invoke(
+                        input_data,
+                        config={
+                            "metadata": {
+                                "target_system": self.current_target,
+                                "query_type": "llm_direct",
+                                "query_length": len(query),
+                                "has_context": bool(conversation_context),
+                                "bypass_patterns": True
+                            },
+                            "tags": ["llm-direct", "remote-system", "nixprobe", "no-patterns", "contextual" if conversation_context else "standalone"]
+                        }
+                    )
+                else:
+                    result = self.agent.invoke(input_data)
+                
+                agent_execution_time = time.time() - agent_start_time
+                logger.info(f"✅ Agent execution completed in {agent_execution_time:.2f}s")
+            except Exception as agent_error:
+                if "rate limit" in str(agent_error).lower():
+                    logger.warning(f"Rate limit hit: {agent_error}")
+                    return {
+                        "success": False,
+                        "error": f"Rate limit reached. Please try again in a moment. Details: {str(agent_error)}",
+                        "target_system": self.current_target
+                    }
+                else:
+                    logger.error(f"Agent execution failed: {agent_error}")
+                    raise agent_error
+            
+            # Process the result
+            output = result.get("output", "")
+            
+            try:
+                # Try to extract JSON from response (for security analysis)
+                if "```json" in output:
+                    json_start = output.find("```json") + 7
+                    json_end = output.find("```", json_start)
+                    json_str = output[json_start:json_end].strip()
+                    parsed_result = json.loads(json_str)
+                    parsed_result["target_system"] = self.current_target
+                    return parsed_result
+                elif output.strip().startswith('{'):
+                    json_str = output.strip()
+                    parsed_result = json.loads(json_str)
+                    parsed_result["target_system"] = self.current_target
+                    return parsed_result
+                else:
+                    # For simple command outputs, return as a simple response
+                    return {
+                        "success": True,
+                        "response": output.strip(),
+                        "analysis_summary": "LLM query executed successfully",
+                        "findings": [],
+                        "recommendations": [],
+                        "risk_level": "INFO",
+                        "target_system": self.current_target,
+                        "raw_output": output
+                    }
+                
+            except json.JSONDecodeError:
+                # If JSON parsing fails, treat as simple command output
+                return {
+                    "success": True,
+                    "response": output.strip(),
+                    "analysis_summary": "LLM query executed successfully", 
+                    "findings": [],
+                    "recommendations": [],
+                    "risk_level": "INFO",
+                    "target_system": self.current_target,
+                    "raw_output": output
+                }
+                
+        except Exception as e:
+            logger.error(f"LLM agent execution failed: {e}")
+            return {
+                "success": False,
+                "error": str(e),
+                "target_system": self.current_target
+            }
+
     def analyze_security_query(self, query: str, target_id: str = None, conversation_context: str = "") -> Dict[str, Any]:
         """Analyze security query on target system"""
         try:
             logger.info(f"🚀 Starting analysis for query: '{query}' on target: {target_id}")
+            
+            # Check for "llm:" prefix to bypass all pattern matching and go directly to LLM
+            if query.lower().strip().startswith("llm:"):
+                logger.info("🧠 LLM prefix detected - bypassing all pattern matching, going directly to agent")
+                # Remove the "llm:" prefix from the query
+                cleaned_query = query[4:].strip()
+                
+                # Set target if provided
+                if target_id:
+                    logger.info(f"🎯 Setting target: {target_id}")
+                    self.set_target(target_id)
+                
+                if not self.current_target:
+                    logger.error("❌ No target system selected")
+                    return {
+                        "success": False,
+                        "error": "No target system selected"
+                    }
+                
+                # Skip all pattern matching and go directly to agent execution
+                return self._execute_with_agent(cleaned_query, conversation_context)
             
             # Handle conversational queries without tools
             if self._is_conversational_query(query):
@@ -1110,125 +1243,8 @@ Just ask me to analyze your system's security and I'll get started! 🚀"""
             
             logger.info(f"🔍 Falling back to agent execution for query: {query[:100]}...")
             
-            # Create tool names list for the agent
-            tool_names = [tool.name for tool in self.tools]
-            
-            # Prepare input with conversation context
-            input_data = {
-                "input": query,
-                "tool_names": ", ".join(tool_names)
-            }
-            
-            # Add conversation context if available
-            if conversation_context:
-                enhanced_query = f"""Conversation Context:
-{conversation_context}
-
-Current Query: {query}
-
-Please consider the conversation history above when responding. If the user is referencing previous commands or findings, use that context to provide a more relevant and informed response."""
-                input_data["input"] = enhanced_query
-                logger.info(f"🧠 Using conversation context (length: {len(conversation_context)} chars)")
-            
-            # Execute with tracing context and rate limit handling
-            logger.info("🤖 Starting agent execution...")
-            agent_start_time = time.time()
-            
-            try:
-                if self.tracing_enabled:
-                    result = self.agent.invoke(
-                        input_data,
-                        config={
-                            "metadata": {
-                                "target_system": self.current_target,
-                                "query_type": "command_execution",
-                                "query_length": len(query),
-                                "has_context": bool(conversation_context)
-                            },
-                            "tags": ["command-execution", "remote-system", "nixprobe", "contextual" if conversation_context else "standalone"]
-                        }
-                    )
-                else:
-                    result = self.agent.invoke(input_data)
-                
-                agent_execution_time = time.time() - agent_start_time
-                logger.info(f"✅ Agent execution completed in {agent_execution_time:.2f}s")
-            except Exception as agent_error:
-                if "rate limit" in str(agent_error).lower():
-                    logger.warning(f"Rate limit hit, falling back to direct command execution: {agent_error}")
-                    # Try direct command execution for simple queries
-                    if any(cmd in query.lower() for cmd in ["whoami", "id", "pwd", "date", "hostname"]):
-                        try:
-                            direct_result = self.ssh_manager.execute_command(self.current_target, query.lower())
-                            if direct_result["success"]:
-                                return {
-                                    "success": True,
-                                    "response": direct_result["output"],
-                                    "analysis_summary": "Command executed successfully",
-                                    "findings": [],
-                                    "recommendations": [],
-                                    "risk_level": "INFO",
-                                    "target_system": self.current_target
-                                }
-                        except Exception as direct_error:
-                            logger.error(f"Direct command execution also failed: {direct_error}")
-                    
-                    return {
-                        "success": False,
-                        "error": f"Rate limit reached. Please try again in a moment. Details: {str(agent_error)}",
-                        "target_system": self.current_target
-                    }
-                else:
-                    # If it's another type of error, try direct command execution as fallback
-                    logger.warning(f"Agent failed with error: {agent_error}")
-                    direct_fallback = self._try_direct_command(query)
-                    if direct_fallback:
-                        return direct_fallback
-                    else:
-                        raise agent_error
-            
-            # Process the result
-            output = result.get("output", "")
-            
-            try:
-                # Try to extract JSON from response (for security analysis)
-                if "```json" in output:
-                    json_start = output.find("```json") + 7
-                    json_end = output.find("```", json_start)
-                    json_str = output[json_start:json_end].strip()
-                    parsed_result = json.loads(json_str)
-                    parsed_result["target_system"] = self.current_target
-                    return parsed_result
-                elif output.strip().startswith('{'):
-                    json_str = output.strip()
-                    parsed_result = json.loads(json_str)
-                    parsed_result["target_system"] = self.current_target
-                    return parsed_result
-                else:
-                    # For simple command outputs, return as a simple response
-                    return {
-                        "success": True,
-                        "response": output.strip(),
-                        "analysis_summary": "Command executed successfully",
-                        "findings": [],
-                        "recommendations": [],
-                        "risk_level": "INFO",
-                        "target_system": self.current_target,
-                        "raw_output": output
-                    }
-                
-            except json.JSONDecodeError:
-                # If JSON parsing fails, treat as simple command output
-                return {
-                    "success": True,
-                    "response": output.strip(),
-                    "analysis_summary": "Command executed successfully", 
-                    "findings": [],
-                    "recommendations": [],
-                    "risk_level": "INFO",
-                    "target_system": self.current_target,
-                    "raw_output": output
-                }
+            # Use the dedicated agent execution method
+            return self._execute_with_agent(query, conversation_context)
                 
         except Exception as e:
             logger.error(f"Security analysis failed: {e}")

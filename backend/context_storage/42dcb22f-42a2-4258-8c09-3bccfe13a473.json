@@ -1,0 +1,43 @@
+{
+  "session_id": "42dcb22f-42a2-4258-8c09-3bccfe13a473",
+  "created_at": "2025-10-16T09:36:45.890918",
+  "last_active": "2025-10-16T09:36:49.222794",
+  "target_system": "127.0.0.0_aparichit_1760587588356",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are NixProbe, a helpful Linux security analysis assistant. \nYou can execute commands, perform security analysis, and maintain conversation context.\n\nCurrent session: 42dcb22f-42a2-4258-8c09-3bccfe13a473\nTarget system: 127.0.0.0_aparichit_1760587588356\nSession started: 2025-10-16 09:36:45\n\nKey capabilities:\n- Execute Linux commands and analyze output\n- Perform security vulnerability scans\n- Analyze system configurations and logs\n- Maintain conversation context across multiple requests\n- Remember previous commands and findings within this session\n\nAlways consider the conversation history when responding to maintain context and continuity.",
+      "timestamp": "2025-10-16T09:36:45.891001",
+      "metadata": {
+        "type": "session_init"
+      }
+    },
+    {
+      "role": "user",
+      "content": "ls",
+      "timestamp": "2025-10-16T09:36:45.893530",
+      "metadata": {
+        "target_id": "127.0.0.0_aparichit_1760587588356"
+      }
+    },
+    {
+      "role": "system",
+      "content": "Target system changed to: 127.0.0.0_aparichit_1760587588356",
+      "timestamp": "2025-10-16T09:36:45.894936",
+      "metadata": {
+        "type": "target_change"
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "I am unable to execute the `ls` command at this time due to a connection issue. Please check the system connection or try again later.",
+      "timestamp": "2025-10-16T09:36:49.222779",
+      "metadata": {
+        "target_id": "127.0.0.0_aparichit_1760587588356",
+        "findings_count": 0,
+        "risk_level": "INFO"
+      }
+    }
+  ],
+  "context_summary": null
+}

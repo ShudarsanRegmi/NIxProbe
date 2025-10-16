@@ -119,12 +119,34 @@ function App() {
       // First try to load from local storage
       const savedConnections = localStorage.getItem('nixprobe_connections');
       if (savedConnections) {
-        const parsed = JSON.parse(savedConnections);
-        setConnections(parsed);
+        let parsed = JSON.parse(savedConnections);
+        
+        // Migrate old connection IDs to new format if needed
+        const migratedConnections = parsed.map((conn: SSHConnection) => {
+          // Check if connection uses old ID format (contains underscores and timestamp)
+          if (conn.id.includes('_') && /\d{13}$/.test(conn.id)) {
+            // Migrate to new format: username@host:port
+            const newId = `${conn.username}@${conn.host}:${conn.port}`;
+            console.log(`🔄 Migrating connection ID: ${conn.id} → ${newId}`);
+            return { ...conn, id: newId };
+          }
+          return conn;
+        });
+        
+        // Save migrated connections back to localStorage if any changes were made
+        const needsMigration = migratedConnections.some((conn: SSHConnection, index: number) => 
+          conn.id !== parsed[index].id
+        );
+        if (needsMigration) {
+          localStorage.setItem('nixprobe_connections', JSON.stringify(migratedConnections));
+          console.log('✅ Connection IDs migrated to new format');
+        }
+        
+        setConnections(migratedConnections);
         
         // Set first connection as default target if none selected
-        if (!selectedTarget && parsed.length > 0) {
-          setSelectedTarget(parsed[0].id);
+        if (!selectedTarget && migratedConnections.length > 0) {
+          setSelectedTarget(migratedConnections[0].id);
         }
       }
       
@@ -182,8 +204,8 @@ function App() {
         private_key_passphrase: ''
       };
 
-      // Generate a unique ID for the connection
-      const connectionId = `${connectionData.host}_${connectionData.username}_${Date.now()}`;
+      // Generate connection ID that matches backend format: username@host:port
+      const connectionId = `${connectionData.username}@${connectionData.host}:${connectionData.port}`;
       const newConnectionWithId: SSHConnection = {
         id: connectionId,
         name: connectionData.name || `${connectionData.username}@${connectionData.host}`,
