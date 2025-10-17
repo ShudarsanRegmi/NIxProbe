@@ -1,0 +1,3 @@
+# NixProbe Overview
+
+NixProbe is an LLM-based security probing utility designed to assess, audit, and analyze the security posture of Linux-based operating systems. By leveraging advanced Large Language Models (LLMs) integrated with tailored diagnostics and analysis tools, NixProbe inspects configurations, file system permissions, active services, and log files. The tool processes these inputs to deliver clear, structured, and human-readable reports, offering system administrators actionable insights and remediation strategies to harden their Linux infrastructure against modern security threats.
